@@ -1111,16 +1111,23 @@ function tapCard(){
   try{APP.readCard()}catch(e){cardsBusy=false;toast('Could not start NFC')}
 }
 function topUpSheet(id){
-  openSheet(`<h3>Record a top-up</h3><div class="small muted">So Kharcha can tell a recharge apart from spending. This is not logged as an expense.</div>
+  const banks=S.accounts.filter(a=>a.type==='bank');
+  openSheet(`<h3>Record a top-up</h3><div class="small muted">Moves the money from your bank to the card. It is not an expense – only your trips are.</div>
   <div class="amt"><span>₹</span><input id="tAmt" inputmode="decimal" placeholder="0" aria-label="Top-up amount"></div>
+  ${banks.length?`<div class="lab">Paid from</div><div class="pick" id="tAcc">${banks.map(a=>`<button type="button" data-a="${a.id}" class="${a===defBank()?'on':''}">🏦 ${esc(accLabel(a))}</button>`).join('')}</div>`:''}
   <button class="btn pri" id="tOk">Save top-up</button>`,sh=>{
     setTimeout(()=>{const e=sh.querySelector('#tAmt');if(e)e.focus()},150);
+    const ta=sh.querySelector('#tAcc');if(ta)bindPick(ta,'data-a');
     sh.querySelector('#tOk').onclick=()=>{
       const a=parseAmt(sh.querySelector('#tAmt').value);if(!a)return toast('Enter an amount');
       const s=loadCards();const c=s.list[id];if(!c)return closeSheet();
-      c.topups=c.topups||[];c.topups.push({amt:a,ts:topupTs(c,a)});
+      const ts=topupTs(c,a);
+      c.topups=c.topups||[];c.topups.push({amt:a,ts});
       // the stored balance stays as last READ; the top-up is only used to explain the next change
-      saveCards(s);closeSheet();render();toast('Top-up of '+inr(a)+' recorded – tap the card to refresh')}});
+      saveCards(s);
+      const from=ta?picked(ta,'data-a'):'';
+      if(from){S.moves.push({id:uid(),ts:Date.now(),kind:'card',from,to:null,amt:a,note:cardName(c)});save()}
+      closeSheet();render();toast('Top-up of '+inr(a)+' recorded'+(from?' · bank updated':'')+' – tap the card to refresh')}});
 }
 function renameSheet(id){
   const c=loadCards().list[id];if(!c)return;
