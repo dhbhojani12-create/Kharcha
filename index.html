@@ -887,7 +887,7 @@ function moveSheet(kind,toId){
       if(isIn){S.moves.push({id:uid(),ts:Date.now(),kind:'in',to:picked(sh.querySelector('#mvTo'),'data-a'),amt,note:sh.querySelector('#mvN').value.trim()})}
       else{const from=picked(sh.querySelector('#mvFrom'),'data-a');
         if(k==='card'){const cid=picked(sh.querySelector('#mvCard'),'data-cd');const st=loadCards();const c=st.list[cid];
-          if(c){c.topups=c.topups||[];c.topups.push({amt,ts:Date.now()});saveCards(st)}
+          if(c){c.topups=c.topups||[];c.topups.push({amt,ts:topupTs(c,amt)});saveCards(st)}
           S.moves.push({id:uid(),ts:Date.now(),kind:'card',from,to:null,amt,note:c?cardName(c):'Travel card'})}
         else{const to=picked(sh.querySelector('#mvTo'),'data-a');if(to===from){toast('Pick two different accounts');return}
           S.moves.push({id:uid(),ts:Date.now(),kind:k,from,to,amt})}}
@@ -1056,6 +1056,15 @@ function statementShare(id){const c=loadCards().list[id];if(!c)return;const t=st
   if(APP&&APP.shareFile){APP.shareFile((cardName(c)+'-statement.txt').replace(/\s+/g,'-'),b64of(t),'text/plain','');return}
   if(navigator.share)navigator.share({text:t}).catch(()=>{});else{try{navigator.clipboard.writeText(t);toast('Copied ✓')}catch(e){}}}
 
+/** When a top-up is recorded AFTER the card was already tapped, the tap showed it as a rise in balance.
+    Attach the top-up to that tap, not to "now", or the next trip's spend would include it a second time. */
+function topupTs(c,amt){
+  const sn=c.snaps||[],n=sn.length;
+  if(n>=2){const a=sn[n-2],b=sn[n-1];
+    const rise=Math.round((b.bal-a.bal)*100)/100;
+    const taken=(c.topups||[]).some(t=>t.ts>a.ts&&t.ts<=b.ts);
+    if(!taken&&rise>0.005&&rise<=amt+0.01&&Date.now()-b.ts<864e5)return b.ts}
+  return Date.now()}
 /** spent since the previous tap, allowing for top-ups the user recorded */
 function spendInfo(c){
   if(c.prevBalance==null||c.balance==null)return null;
@@ -1109,7 +1118,7 @@ function topUpSheet(id){
     sh.querySelector('#tOk').onclick=()=>{
       const a=parseAmt(sh.querySelector('#tAmt').value);if(!a)return toast('Enter an amount');
       const s=loadCards();const c=s.list[id];if(!c)return closeSheet();
-      c.topups=c.topups||[];c.topups.push({amt:a,ts:Date.now()});
+      c.topups=c.topups||[];c.topups.push({amt:a,ts:topupTs(c,a)});
       // the stored balance stays as last READ; the top-up is only used to explain the next change
       saveCards(s);closeSheet();render();toast('Top-up of '+inr(a)+' recorded – tap the card to refresh')}});
 }
