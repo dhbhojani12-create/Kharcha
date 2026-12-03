@@ -577,6 +577,7 @@ function tripsSheet(k,card){
 }
 
 /* ---------- home ---------- */
+let HV=(()=>{try{return localStorage.getItem('k_hv')==='stmt'?'stmt':'over'}catch(e){return'over'}})();
 function vHome(){
   const now=Date.now(),m=ym(now);
   const mon=S.expenses.filter(e=>ym(e.ts)===m),today=S.expenses.filter(e=>sameDay(e.ts,now));
@@ -591,7 +592,9 @@ function vHome(){
   const canVoice=APP&&APP.voiceCash;
   view.innerHTML=`<div class="top"><div><div class="d">${DN[d.getDay()]}, ${d.getDate()} ${MN[d.getMonth()]}</div><div class="n g">Kharcha</div></div>
     <button class="mbtn" id="hRep">Reports<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
-  <div class="hero">
+  <div class="seg" id="hSeg" style="grid-template-columns:1fr 1fr;margin:0 0 12px"><button data-hv="over" class="${HV==='over'?'on':''}">Overview</button><button data-hv="stmt" class="${HV==='stmt'?'on':''}">Statement</button></div>
+  ${HV==='stmt'?`<div class="small muted" style="margin:0 2px 8px">${MN[mm-1]} total ${inr(Math.round(tot))} · ${mon.length} ${mon.length===1?'entry':'entries'}</div>
+  <div class="scr" id="hList">${groupList(recent)}</div>`:`<div class="hero">
     <div style="display:flex;justify-content:space-between;align-items:center">
       <span class="lbl" style="font-weight:700;letter-spacing:.4px">SPENT IN ${MN[mm-1].toUpperCase()}</span>
       ${APP?`<span class="lbl" style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:4px;background:${needAcc?'#ffb74d':'#7dffb3'}"></span>${needAcc?'Capture off':'Capture on'}</span>`:''}
@@ -602,8 +605,9 @@ function vHome(){
   </div>
   ${cs.length?`<div class="hchips">${cs.slice(0,8).map(([c,a])=>`<button data-hc="${c}">${esc((cat(c).emoji||'')+' '+cat(c).name)}<b>${inr(Math.round(a))}</b></button>`).join('')}</div>`:''}
   <div class="quick3"><button class="a" id="qCash">＋ Cash</button>${canVoice?'<button id="qVoice">🎤 Speak</button>':''}<button id="qUpi">＋ UPI</button></div>
-  ${needAcc?'<button class="banner" id="hAcc">⚡ Turn on instant capture</button>':''}
-  <div class="scr" id="hList">${groupList(recent)}</div>`;
+  ${needAcc?'<button class="banner" id="hAcc">⚡ Turn on instant capture</button>':''}`}`;
+  document.querySelectorAll('#hSeg button').forEach(b=>b.onclick=()=>{HV=b.dataset.hv;try{localStorage.setItem('k_hv',HV)}catch(e){}vHome()});
+  if(HV==='stmt'){bindItems($('#hList'));$('#hRep').onclick=()=>{tab='reports';RP.p='month';RP.anchor=Date.now();RP.cat=null;render()};return}
   if(!canVoice)$('.quick3').style.gridTemplateColumns='1fr 1fr';
   $('#qCash').onclick=()=>addSheet({mode:'Cash'});
   $('#qUpi').onclick=()=>addSheet({mode:'UPI'});
@@ -611,7 +615,6 @@ function vHome(){
   $('#hRep').onclick=()=>{tab='reports';RP.p='month';RP.anchor=Date.now();RP.cat=null;render()};
   document.querySelectorAll('[data-hc]').forEach(b=>b.onclick=()=>{tab='reports';RP.p='month';RP.anchor=Date.now();RP.cat=b.dataset.hc;render();scrollTo(0,0)});
   if(needAcc)$('#hAcc').onclick=()=>{tab='more';render()};
-  bindItems($('#hList'));
 }
 
 /* ---------- reports ---------- */
