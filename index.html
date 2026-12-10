@@ -295,6 +295,12 @@ html[data-theme="dark"] .ntag{background:#2a2312;color:#ffd98a}
 .split{display:flex;height:12px;border-radius:6px;overflow:hidden;margin-top:4px;background:var(--card2)}
 .legs{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;margin-top:9px;color:var(--mut)}.legs b{color:var(--ink)}.legs i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
 .wk{display:flex;align-items:flex-end;gap:6px;height:80px;margin-top:6px}
+.fbar input{width:100%;height:42px;border-radius:13px;background:var(--card2);padding:0 13px;font-size:14px;border:0;margin:8px 0 8px;color:var(--ink)}
+.fbar .pick button{padding:6px 12px;font-size:12px}.fbar .rs{margin:7px 2px 2px;min-height:16px}
+.cmp{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:12px}.cmp button{padding:3px 10px;border-radius:10px;font-size:11.5px;background:var(--card2);font-weight:600;color:var(--mut)}.cmp button.on{background:var(--accent);color:var(--accentink)}
+.rrange{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}.rrange label{font-size:11.5px;color:var(--mut);font-weight:700}.rrange input{display:block;width:100%;height:40px;margin-top:3px;border-radius:12px;background:var(--card2);border:0;padding:0 10px;font-size:14px;color:var(--ink)}
+.donut{display:flex;align-items:center;gap:14px;margin:2px 0 12px}.donut svg{width:112px;height:112px;flex:none}.donut ul{list-style:none;margin:0;padding:0;font-size:12.5px;flex:1;min-width:0}.donut li{display:flex;justify-content:space-between;gap:8px;padding:3px 0}.donut li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.donut li i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.donut text{fill:var(--ink)}.donut .sm{font-size:3.2px;fill:var(--mut)}.donut .bg{stroke:var(--card2)}
 .bud{height:8px;background:var(--card2);border-radius:4px;overflow:hidden;margin-top:6px}.bud i{display:block;height:100%;border-radius:4px;background:var(--accent)}
 .bud.warn i{background:#ffa726}.bud.hot i{background:var(--red)}
 .hchips .bd{display:block;font-size:10.5px;margin-top:1px;color:var(--mut)}.hchips .bd.hot{color:var(--red);font-weight:700}
@@ -602,7 +608,7 @@ function vHome(){
     <button class="mbtn" id="hRep">Reports<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
   <div class="seg" id="hSeg" style="grid-template-columns:1fr 1fr;margin:0 0 12px"><button data-hv="over" class="${HV==='over'?'on':''}">Overview</button><button data-hv="stmt" class="${HV==='stmt'?'on':''}">Statement</button></div>
   ${HV==='stmt'?`<div class="small muted" style="margin:0 2px 8px">${MN[mm-1]} total ${inr(Math.round(tot))} · ${mon.length} ${mon.length===1?'entry':'entries'}</div>
-  <div class="scr" id="hList">${groupList(recent)}</div>`:`<div class="hero">
+  ${filterBarHtml('hf',HF)}<div class="scr" id="hList"></div>`:`<div class="hero">
     <div style="display:flex;justify-content:space-between;align-items:center">
       <span class="lbl" style="font-weight:700;letter-spacing:.4px">SPENT IN ${MN[mm-1].toUpperCase()}</span>
       ${APP?`<span class="lbl" style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:4px;background:${needAcc?'#ffb74d':'#7dffb3'}"></span>${needAcc?'Capture off':'Capture on'}</span>`:''}
@@ -615,7 +621,7 @@ function vHome(){
   <div class="quick3"><button class="a" id="qCash">＋ Cash</button>${canVoice?'<button id="qVoice">🎤 Speak</button>':''}<button id="qUpi">＋ UPI</button></div>
   ${needAcc?'<button class="banner" id="hAcc">⚡ Turn on instant capture</button>':''}`}`;
   document.querySelectorAll('#hSeg button').forEach(b=>b.onclick=()=>{HV=b.dataset.hv;try{localStorage.setItem('k_hv',HV)}catch(e){}vHome()});
-  if(HV==='stmt'){bindItems($('#hList'));$('#hRep').onclick=()=>{tab='reports';RP.p='month';RP.anchor=Date.now();RP.cat=null;render()};return}
+  if(HV==='stmt'){bindItems($('#hList'));bindFilter('hf',HF,[...S.expenses].sort((x,y)=>y.ts-x.ts),'hList',120);$('#hRep').onclick=()=>{tab='reports';RP.p='month';RP.anchor=Date.now();RP.cat=null;render()};return}
   if(!canVoice)$('.quick3').style.gridTemplateColumns='1fr 1fr';
   $('#qCash').onclick=()=>addSheet({mode:'Cash'});
   $('#qUpi').onclick=()=>addSheet({mode:'UPI'});
@@ -626,24 +632,46 @@ function vHome(){
 }
 
 /* ---------- reports ---------- */
-const RP={p:'month',anchor:Date.now(),cat:null};
+const RP={p:'month',anchor:Date.now(),cat:null,from:null,to:null,cmp:'prev'};
+const dval=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const yearAgo=t=>{const d=new Date(t);d.setFullYear(d.getFullYear()-1);return d.getTime()};
 /** [start,end) of the period containing t, and of the period n steps away */
 function periodRange(p,t,n){
   const d=new Date(t);
+  if(p==='custom'){const f=sod(RP.from||Date.now()-29*864e5),e0=sod(RP.to||Date.now()),len=Math.max(1,Math.round((e0-f)/864e5)+1),s0=new Date(f),st=new Date(s0.getFullYear(),s0.getMonth(),s0.getDate()+len*(n||0));return[st.getTime(),new Date(st.getFullYear(),st.getMonth(),st.getDate()+len).getTime()]}
   if(p==='week'){const s=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7)+7*(n||0));return[s.getTime(),new Date(s.getFullYear(),s.getMonth(),s.getDate()+7).getTime()]}
   if(p==='year'){const y=d.getFullYear()+(n||0);return[new Date(y,0,1).getTime(),new Date(y+1,0,1).getTime()]}
   const s=new Date(d.getFullYear(),d.getMonth()+(n||0),1);return[s.getTime(),new Date(s.getFullYear(),s.getMonth()+1,1).getTime()];
 }
-function periodName(p,a){const d=new Date(a);
+function periodName(p,a,b){const d=new Date(a);
+  if(p==='custom'){const e=new Date((b||a+864e5)-1),y=new Date().getFullYear(),f=(x)=>x.getDate()+' '+MN[x.getMonth()]+(x.getFullYear()!==y?' '+x.getFullYear():'');return f(d)+' – '+f(e)}
   if(p==='week'){const e=new Date(a+6*864e5);return d.getDate()+' '+MN[d.getMonth()]+' – '+e.getDate()+' '+MN[e.getMonth()]}
   if(p==='year')return String(d.getFullYear());return MN[d.getMonth()]+' '+d.getFullYear()}
-const prevWord=p=>({week:'last week',month:'last month',year:'last year'})[p];
+const prevWord=p=>RP.cmp==='year'?'last year':({week:'last week',month:'last month',year:'last year',custom:'the range before'})[p];
 const inPer=(arr,a,b)=>arr.filter(e=>e.ts>=a&&e.ts<b);
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
 const chgHtml=c=>c===null?'':`<span class="chg ${c>0?'up':'dn'}">${c>0?'↑':'↓'}${Math.abs(c)}%</span>`;
 const byCat=arr=>{const o={};arr.forEach(e=>o[e.cat]=(o[e.cat]||0)+e.amt);return o};
 function payKey(e){const nm=nameOf(e);return isTrip(e)?(e.payee||'Metro card'):nm.n}
 
+const RF={q:'',mode:''},HF={q:'',mode:''};
+function filterList(arr,F){
+  const q=F.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return arr.filter(e=>{
+    if(F.mode&&e.mode!==F.mode)return false;
+    if(!q.length)return true;
+    const hay=(nameOf(e).n+' '+(e.payee||'')+' '+(e.note||'')+' '+cat(e.cat).name+' '+accName(e)+' '+e.mode+' '+e.amt).toLowerCase();
+    return q.every(w=>hay.includes(w))})}
+const filterBarHtml=(id,F)=>`<div class="fbar"><input id="${id}Q" type="search" inputmode="search" enterkeyhint="search" placeholder="Search name, note, amount…" value="${esc(F.q)}" aria-label="Search expenses"><div class="pick" id="${id}M">${['All',...MODES].map(m=>{const v=m==='All'?'':m;return`<button type="button" data-f="${v}" class="${(F.mode||'')===v?'on':''}">${m}</button>`}).join('')}</div><div class="small muted rs" id="${id}R"></div></div>`;
+/** keeps the list in sync with the search box without redrawing the whole page (so the keyboard stays open) */
+function bindFilter(id,F,arr,listId,limit){
+  const list=$('#'+listId),rs=$('#'+id+'R');
+  const upd=()=>{const on=!!(F.q.trim()||F.mode),f=on?filterList(arr,F):arr;
+    list.innerHTML=groupList(f.slice(0,on?300:(limit||f.length)));
+    rs.textContent=on?(f.length?f.length+' match'+(f.length>1?'es':'')+' · '+inr(Math.round(sum(f)))+(f.length>300?' (showing the latest 300)':''):'Nothing matches'):''};
+  $('#'+id+'Q').addEventListener('input',e=>{F.q=e.target.value;upd()});
+  $('#'+id+'M').addEventListener('click',ev=>{const b=ev.target.closest('button[data-f]');if(!b)return;F.mode=b.dataset.f;$('#'+id+'M').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));upd()});
+  upd()}
 const isFixed=e=>!!(S.fixed&&S.fixed[e.cat]);
 const budState=(spent,bud)=>spent>bud?'hot':spent>=bud*.8?'warn':'';
 function budgetSheet(id){
@@ -676,12 +704,12 @@ function paceHtml(ex,prev,pb,isCur,now,a,b){
   const ticks=[1,8,15,22,dim].filter((v,i,x)=>x.indexOf(v)===i).map(d=>`<text x="${X(d-1,dim).toFixed(1)}" y="52" text-anchor="middle">${d}</text>`).join('');
   let cap='';
   if(hasPrev&&n>=1){const at=cL[Math.min(n,pdim)-1],d=t-at;
-    cap=Math.abs(d)<1?'Right on last month\'s pace so far':d>0?`<b>${inr(Math.round(d))} more</b> than by this day last month`:`<b>${inr(Math.round(-d))} less</b> than by this day last month`}
+    cap=Math.abs(d)<1?'Right on the pace of '+prevWord('month')+' so far':d>0?`<b>${inr(Math.round(d))} more</b> than by this day ${prevWord('month')}`:`<b>${inr(Math.round(-d))} less</b> than by this day ${prevWord('month')}`}
   else cap='No data from last month to compare yet';
-  return`<div class="card"><h4>Pace vs last month</h4><div class="small muted" style="margin-bottom:2px">${cap}${!RP.cat&&ex.some(isFixed)?' · fixed spending left out':''}</div>
+  return`<div class="card"><h4>Pace vs ${prevWord('month')}</h4><div class="small muted" style="margin-bottom:2px">${cap}${!RP.cat&&ex.some(isFixed)?' · fixed spending left out':''}</div>
   <svg class="pchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Running total this month compared with last month">
     ${hasPrev?`<polyline class="ll" points="${pts(cL,pdim)}"/>`:''}<polyline class="lt" points="${pts(cT,dim)}"/><circle class="dot" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.4"/></svg>
-  <div class="pleg"><span><i></i>This month ${inr(Math.round(t))}</span>${hasPrev?`<span><i class="d"></i>Last month ${inr(Math.round(l))}</span>`:''}</div>
+  <div class="pleg"><span><i></i>This month ${inr(Math.round(t))}</span>${hasPrev?`<span><i class="d"></i>${prevWord('month').replace(/^./,x=>x.toUpperCase())} ${inr(Math.round(l))}</span>`:''}</div>
   <div style="margin-top:12px" class="small muted">Day by day</div>
   <svg class="pchart" viewBox="0 0 ${W} 56" role="img" aria-label="Spent each day">${bars}${ticks}</svg></div>`}
 
@@ -697,8 +725,63 @@ function budgetsHtml(bc){
   return`<div class="card"><h4>Budgets <span class="small muted" style="font-weight:400">· this month</span></h4>${ids.map(id=>{const bud=S.budgets[id],sp=bc[id]||0,st=budState(sp,bud),c=cat(id);
     return`<button class="crow" data-bud="${id}"><div class="l"><b>${esc((c.emoji||'')+' '+c.name)}</b><span>${inr(Math.round(sp))} <span class="small muted">of ${inr(bud)}</span>${st==='hot'?`<span class="chg up">${inr(Math.round(sp-bud))} over</span>`:''}</span></div><div class="bud ${st}"><i style="width:${Math.min(sp/bud*100,100).toFixed(1)}%"></i></div></button>`}).join('')}</div>`}
 
+/** Accounts: what each account did in the period, plus its balance now */
+function accountsHtml(a,b,ex){
+  if(RP.cat||!S.accounts.length)return'';
+  const mv=S.moves.filter(m=>m.ts>=a&&m.ts<b&&m.kind!=='fix');
+  const rows=S.accounts.map(ac=>{
+    const sp=sum(ex.filter(e=>accOf(e)===ac.id)),out=mv.filter(m=>m.from===ac.id).reduce((x,m)=>x+m.amt,0),inn=mv.filter(m=>m.to===ac.id).reduce((x,m)=>x+m.amt,0);
+    const subs=[sp?'Spent '+inr(Math.round(sp)):'',out?'Moved out '+inr(Math.round(out)):'',inn?'In '+inr(Math.round(inn)):''].filter(Boolean).join(' · ')||'No activity';
+    return`<div class="srow"><span class="s"><b style="font-weight:600">${esc(accLabel(ac))}</b><div class="small muted">${subs}</div></span><b>${inr(Math.round(accBal(ac)))}</b></div>`}).join('');
+  return`<div class="card" style="padding:4px 16px"><h4 style="margin:12px 0 2px">Accounts <span class="small muted" style="font-weight:400">· balance now</span></h4>${rows}</div>`}
+/** Money in vs out (only when money received was recorded in the period) */
+function moneyHtml(a,b,tot){
+  if(RP.cat)return'';
+  const inn=S.moves.filter(m=>m.kind==='in'&&m.ts>=a&&m.ts<b).reduce((x,m)=>x+m.amt,0);
+  if(!inn)return'';
+  const net=inn-tot,mx=Math.max(inn,tot,1);
+  return`<div class="card"><h4>Money in vs out</h4><div class="g" style="font-size:26px;font-weight:700;color:${net>=0?'var(--okink)':'var(--red)'}">${net>=0?'+':'−'}${inr(Math.round(Math.abs(net)))}</div><div class="small muted">${net>=0?'left over':'spent more than came in'} this period</div>
+  <div style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:14px"><b style="font-weight:600">Money in</b><span>${inr(Math.round(inn))}</span></div><div class="cbar"><i style="width:${(inn/mx*100).toFixed(1)}%;background:var(--accent)"></i></div></div>
+  <div style="margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:14px"><b style="font-weight:600">Spent</b><span>${inr(Math.round(tot))}</span></div><div class="cbar"><i style="width:${(tot/mx*100).toFixed(1)}%;background:#ffa726"></i></div></div></div>`}
+/** Metro card: top-ups loaded vs fares spent */
+function metroHtml(ex,a,b){
+  if(RP.cat&&RP.cat!=='travel')return'';
+  const trips=ex.filter(isTrip),cards=Object.values(loadCards().list||{});
+  const top=cards.reduce((x,c)=>x+(c.topups||[]).filter(t=>t.ts>=a&&t.ts<b).reduce((y,t)=>y+t.amt,0),0);
+  if(!trips.length&&!top)return'';
+  const fares=trips.filter(e=>!/not itemised|since last tap/i.test(e.note||'')),days=new Set(trips.map(e=>sod(e.ts))).size;
+  const hasBal=cards.some(c=>c.balance!=null),bal=cards.reduce((x,c)=>x+(c.balance||0),0);
+  return`<div class="card"><h4>🚇 Metro card</h4><div class="kpi"><div><small>FARES</small><b>${inr(Math.round(sum(trips)))}</b></div><div><small>TOP-UPS</small><b>${inr(Math.round(top))}</b></div><div><small>${fares.length?'AVG FARE':'TRIPS'}</small><b>${fares.length?inr(Math.round(sum(fares)/fares.length)):trips.length}</b></div></div>
+  <div class="small muted" style="margin-top:8px">${trips.length?(fares.length?fares.length+' trip'+(fares.length>1?'s':'')+' on ':'')+days+' day'+(days!==1?'s':''):'No trips yet'}${hasBal?' · on the card now '+inr(Math.round(bal)):''}</div></div>`}
+/** payments that come back about every month at about the same amount */
+function repeatHtml(){
+  if(RP.cat||RP.p==='week')return'';
+  const now=Date.now(),from=periodRange('month',now,-5)[0],g={};
+  S.expenses.forEach(e=>{if(e.ts<from||isTrip(e)||!e.payee)return;const k=payKey(e);(g[k]=g[k]||[]).push(e)});
+  const out=[];
+  Object.entries(g).forEach(([k,arr])=>{
+    const byM={};arr.forEach(e=>{const m=ym(e.ts);byM[m]=(byM[m]||0)+1});
+    const ms=Object.keys(byM);if(ms.length<3||ms.some(m=>byM[m]>2))return;
+    const am=arr.map(e=>e.amt).sort((x,y)=>x-y),med=am[Math.floor(am.length/2)];
+    if(!med||arr.some(e=>Math.abs(e.amt-med)>med*.15))return;
+    const last=arr.reduce((x,e)=>e.ts>x.ts?e:x,arr[0]);
+    out.push({k,med,last,paid:ym(last.ts)===ym(now),n:ms.length})});
+  if(!out.length)return'';
+  out.sort((x,y)=>y.med-x.med);const top=out.slice(0,6),tot=top.reduce((x,o)=>x+o.med,0);
+  const sfx=d=>{const v=d%100;return d+(v>10&&v<14?'th':({1:'st',2:'nd',3:'rd'})[d%10]||'th')};
+  return`<div class="card" style="padding:4px 16px"><h4 style="margin:12px 0 2px">Repeating payments <span class="small muted" style="font-weight:400">· about ${inr(Math.round(tot))} a month</span></h4>${top.map(o=>`<div class="srow"><span class="s"><b style="font-weight:600">${esc(o.k)}</b><div class="small muted">Seen in ${o.n} of the last 6 months · usually around the ${sfx(new Date(o.last.ts).getDate())}${o.paid?'':' · due this month'}</div></span><b>${inr(Math.round(o.med))}</b></div>`).join('')}</div>`}
+/** category share ring */
+function donutHtml(cs){
+  const T=cs.reduce((x,[,v])=>x+v,0);if(!T||cs.length<2)return'';
+  const top=cs.slice(0,5),rest=T-top.reduce((x,[,v])=>x+v,0);
+  const segs=top.map(([c,v],i)=>({n:cat(c).name,v,col:catColor(c,i)}));if(rest>0.5)segs.push({n:'Others',v:rest,col:'var(--mut)'});
+  let off=25;
+  const arcs=segs.map(g=>{const pc=g.v/T*100,d=Math.max(pc-0.6,0.1);const el=`<circle r="15.9155" cx="21" cy="21" fill="none" stroke="${g.col}" stroke-width="6" stroke-dasharray="${d.toFixed(2)} ${(100-d).toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}"/>`;off-=pc;return el}).join('');
+  const k=T>=100000?(T/100000).toFixed(1)+'L':T>=1000?(T/1000).toFixed(1)+'k':String(Math.round(T));
+  return`<div class="donut"><svg viewBox="0 0 42 42" role="img" aria-label="Spending by category"><circle class="bg" r="15.9155" cx="21" cy="21" fill="none" stroke-width="6"/>${arcs}<text x="21" y="22" text-anchor="middle" font-size="5.2" font-weight="700">${k}</text><text class="sm" x="21" y="26.5" text-anchor="middle">spent</text></svg><ul>${segs.map(g=>`<li><span><i style="background:${g.col}"></i>${esc(g.n)}</span><b>${Math.round(g.v/T*100)}%</b></li>`).join('')}</ul></div>`}
+
 function vReports(){
-  const[a,b]=periodRange(RP.p,RP.anchor,0),[pa,pb]=periodRange(RP.p,RP.anchor,-1);
+  const[a,b]=periodRange(RP.p,RP.anchor,0),[pa,pb]=RP.cmp==='year'?[yearAgo(a),yearAgo(b)]:periodRange(RP.p,RP.anchor,-1);
   const now=Date.now(),isCur=now>=a&&now<b;
   const all=inPer(S.expenses,a,b),prevAll=inPer(S.expenses,pa,pb);
   const ex=RP.cat?all.filter(e=>e.cat===RP.cat):all,prev=RP.cat?prevAll.filter(e=>e.cat===RP.cat):prevAll;
@@ -710,7 +793,7 @@ function vReports(){
   // trend: last 6 periods (a year shows its 12 months)
   let tr=[];
   if(RP.p==='year'){const y=new Date(a).getFullYear();for(let i=0;i<12;i++){const s=new Date(y,i,1).getTime(),e=new Date(y,i+1,1).getTime();tr.push({l:MN[i].charAt(0),v:sum(inPer(S.expenses,s,e).filter(x=>!RP.cat||x.cat===RP.cat)),cur:now>=s&&now<e})}}
-  else for(let i=-5;i<=0;i++){const[s,e]=periodRange(RP.p,RP.anchor,i);const d=new Date(s);tr.push({l:RP.p==='week'?d.getDate()+' '+MN[d.getMonth()]:MN[d.getMonth()],v:sum(inPer(S.expenses,s,e).filter(x=>!RP.cat||x.cat===RP.cat)),cur:i===0})}
+  else for(let i=-5;i<=0;i++){const[s,e]=periodRange(RP.p,RP.anchor,i);const d=new Date(s);tr.push({l:(RP.p==='week'||RP.p==='custom')?d.getDate()+' '+MN[d.getMonth()]:MN[d.getMonth()],v:sum(inPer(S.expenses,s,e).filter(x=>!RP.cat||x.cat===RP.cat)),cur:i===0})}
   const tmx=Math.max(...tr.map(t=>t.v),1);
   // categories with change
   const bc=byCat(ex),pc=byCat(prev);const cs=Object.entries(bc).sort((x,y)=>y[1]-x[1]);const cmx=cs.length?cs[0][1]:1;
@@ -735,38 +818,47 @@ function vReports(){
     ins.push(['🚇',`Metro card <b>${inr(Math.round(ta))}</b>${fares?' · '+fares+' fares · about '+inr(Math.round(ta/fares))+' a trip':''}`])}
   const freq=Object.entries(pl).filter(([k,v])=>v.n>=3&&!/metro/i.test(k)).sort((x,y)=>y[1].n-x[1].n)[0];
   if(freq)ins.push(['🔁',`Paid <b>${esc(freq[0])} ${freq[1].n} times</b> — ${inr(Math.round(freq[1].a))}`]);
+  if(!RP.cat){const ok=e=>!isFixed(e)&&!isTrip(e),hist=S.expenses.filter(e=>ok(e)&&e.ts>=now-90*864e5).map(e=>e.amt).sort((x,y)=>x-y),med=hist.length>=8?hist[Math.floor(hist.length/2)]:0;
+    const bg=ex.filter(ok).reduce((x,e)=>!x||e.amt>x.amt?e:x,null);
+    if(bg&&med&&bg.amt>=Math.max(500,med*5))ins.push(['⚠️',`Unusually large: <b>${esc(nameOf(bg).n)} ${inr(Math.round(bg.amt))}</b> — about ${Math.round(bg.amt/med)}× a typical expense`])}
   if(RP.cat&&all.length)ins.push(['🧩',`${esc(c0.name)} is <b>${Math.round(tot/sum(all)*100)}%</b> of everything you spent`]);
 
   view.innerHTML=`<div class="rhead" style="margin-bottom:10px">${RP.cat?`<button class="lnk" id="rBack">‹ All</button>`:'<h2 class="g" style="margin:0">Reports</h2>'}
-    <div class="mnav"><button id="mPrev" aria-label="Previous">‹</button><b>${esc(periodName(RP.p,a))}</b><button id="mNext" aria-label="Next" ${isCur?'style="opacity:.25" disabled':''}>›</button></div></div>
+    <div class="mnav"><button id="mPrev" aria-label="Previous">‹</button><b>${esc(periodName(RP.p,a,b))}</b><button id="mNext" aria-label="Next" ${isCur?'style="opacity:.25" disabled':''}>›</button></div></div>
   ${RP.cat?`<h2 class="g" style="margin:2px 2px 6px">${esc((c0.emoji||'')+' '+c0.name)}</h2>`:''}
-  ${segHtml('rPer',['Week','Month','Year'],{week:'Week',month:'Month',year:'Year'}[RP.p])}
+  ${segHtml('rPer',['Week','Month','Year','Range'],{week:'Week',month:'Month',year:'Year',custom:'Range'}[RP.p])}
+  ${RP.p==='custom'?`<div class="rrange"><label>From<input type="date" id="rFrom" value="${dval(a)}" max="${dval(Date.now())}"></label><label>To<input type="date" id="rTo" value="${dval(b-864e5)}"></label></div>`:''}
   <div class="card"><div class="small muted">${RP.cat?'Spent on '+esc(c0.name):'Total spent'}</div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="g" style="font-size:34px;font-weight:700">${inr(Math.round(tot))}</span>${ch!==null?`<span class="badge ${ch>0?'up':''}">${ch>0?'↑':'↓'} ${Math.abs(ch)}% vs ${prevWord(RP.p)}</span>`:''}</div>
+    <div class="cmp">Compare with <button data-cmp="prev" class="${RP.cmp==='prev'?'on':''}">Previous</button><button data-cmp="year" class="${RP.cmp==='year'?'on':''}">Last year</button></div>
     ${fxs>0&&fxs<tot?`<div class="small muted" style="margin-top:6px">Everyday <b style="color:var(--ink)">${inr(Math.round(tot-fxs))}</b> · Fixed <b style="color:var(--ink)">${inr(Math.round(fxs))}</b></div>`:''}
     <div class="kpi"><div><small>${fxs>0?'EVERYDAY / DAY':'PER DAY'}</small><b>${inr(Math.round(perDay))}</b></div>
-      ${proj!==null&&!RP.cat?`<div><small>${RP.p==='month'?'MONTH':RP.p==='week'?'WEEK':'YEAR'}-END</small><b>~${inr(Math.round(proj/10)*10)}</b></div>`:`<div><small>${RP.cat?'AVERAGE':'BEFORE'}</small><b>${RP.cat?inr(Math.round(tot/Math.max(ex.length,1))):inr(Math.round(ptot))}</b></div>`}
+      ${proj!==null&&!RP.cat?`<div><small>${{month:'MONTH',week:'WEEK',year:'YEAR',custom:'RANGE'}[RP.p]}-END</small><b>~${inr(Math.round(proj/10)*10)}</b></div>`:`<div><small>${RP.cat?'AVERAGE':'BEFORE'}</small><b>${RP.cat?inr(Math.round(tot/Math.max(ex.length,1))):inr(Math.round(ptot))}</b></div>`}
       <div><small>${RP.cat?'TIMES':'EXPENSES'}</small><b>${ex.length}</b></div></div></div>
   <div class="scr" id="rScr">${RP.cat?catSettingsHtml(RP.cat,tot,a,b):''}${ex.length?`
   ${ins.length?`<div class="card"><h4>What stood out</h4>${ins.map(([i,t])=>`<div class="ins"><span>${i}</span><span>${t}</span></div>`).join('')}</div>`:''}
   ${paceHtml(ex,prev,pb,isCur,now,a,b)}
   ${!RP.cat&&RP.p==='month'?budgetsHtml(bc):''}
-  <div class="card"><h4>${RP.p==='year'?'Month by month':'Last 6 '+(RP.p==='week'?'weeks':'months')}</h4><div class="trend">${tr.map(t=>`<div class="${t.cur?'cur':''}"><span class="v">${t.v?(t.v>=1000?(t.v/1000).toFixed(1)+'k':Math.round(t.v)):''}</span><div class="b" style="height:${Math.max(t.v/tmx*92,3).toFixed(0)}px"></div>${esc(t.l)}</div>`).join('')}</div></div>
-  ${!RP.cat?`<div class="card"><h4>Categories <span class="small muted" style="font-weight:400">· tap one for its report</span></h4>${cs.map(([c,v],i)=>`<button class="crow" data-rc="${c}"><div class="l"><b>${esc((cat(c).emoji||'')+' '+cat(c).name)}</b><span>${inr(Math.round(v))}${chgHtml(pct(v,pc[c]||0))}</span></div><div class="cbar"><i style="width:${(v/cmx*100).toFixed(1)}%;background:${catColor(c,i)}"></i></div></button>`).join('')}</div>`:''}
+  <div class="card"><h4>${RP.p==='year'?'Month by month':'Last 6 '+(RP.p==='week'?'weeks':RP.p==='custom'?'periods of this length':'months')}</h4><div class="trend">${tr.map(t=>`<div class="${t.cur?'cur':''}"><span class="v">${t.v?(t.v>=1000?(t.v/1000).toFixed(1)+'k':Math.round(t.v)):''}</span><div class="b" style="height:${Math.max(t.v/tmx*92,3).toFixed(0)}px"></div>${esc(t.l)}</div>`).join('')}</div></div>
+  ${!RP.cat?`<div class="card"><h4>Categories <span class="small muted" style="font-weight:400">· tap one for its report</span></h4>${donutHtml(cs)}${cs.map(([c,v],i)=>`<button class="crow" data-rc="${c}"><div class="l"><b>${esc((cat(c).emoji||'')+' '+cat(c).name)}</b><span>${inr(Math.round(v))}${chgHtml(pct(v,pc[c]||0))}</span></div><div class="cbar"><i style="width:${(v/cmx*100).toFixed(1)}%;background:${catColor(c,i)}"></i></div></button>`).join('')}</div>`:''}
   <div class="card"><h4>${RP.cat?'Where':'Top places & people'}</h4>${ps.map(([p,o])=>`<div class="srow"><div class="s"><b style="font-weight:600;font-size:14.5px">${esc(p)}</b><div class="small muted">${o.n} time${o.n>1?'s':''}</div></div><b>${inr(Math.round(o.a))}</b></div>`).join('')}</div>
   <div class="card"><h4>How you paid</h4><div class="split">${pw.map(([k,v],i)=>`<i style="width:${(v/tot*100).toFixed(1)}%;background:${PC[i%PC.length]}"></i>`).join('')}</div>
     <div class="legs">${pw.map(([k,v],i)=>`<span><i style="background:${PC[i%PC.length]}"></i>${esc(k)} <b>${inr(Math.round(v))}</b></span>`).join('')}</div></div>
+  ${accountsHtml(a,b,ex)}${moneyHtml(a,b,tot)}${metroHtml(ex,a,b)}${repeatHtml()}
   ${RP.p!=='week'?`<div class="card"><h4>By weekday</h4><div class="wk">${order.map(i=>`<div class="${i===wtop&&wavg[i]?'hi':''}"><div class="b" style="height:${Math.max(wavg[i]/wmx*58,3).toFixed(0)}px"></div>${DN[i].slice(0,3)}</div>`).join('')}</div>
     <div class="small muted" style="margin-top:8px">${DN[wtop]}s cost you the most — about ${inr(Math.round(wavg[wtop]))} a day</div></div>`:''}
-  <div class="card" style="padding:4px 16px"><h4 style="margin:12px 0 2px">${RP.cat?'Expenses':'All expenses'}</h4><div id="rList">${groupList(ex.slice().sort((x,y)=>y.ts-x.ts))}</div></div>
+  <div class="card" style="padding:4px 16px"><h4 style="margin:12px 0 0">${RP.cat?'Expenses':'All expenses'}</h4>${filterBarHtml('rf',RF)}<div id="rList"></div></div>
   <button class="btn" id="rExp">Export this as PDF or Excel</button>`
-  :`<div class="empty">Nothing spent ${RP.cat?'on '+esc(c0.name)+' ':''}in ${esc(periodName(RP.p,a))}.</div>`}</div>`;
-  bindPick($('#rPer'),'data-m',v=>{RP.p=v.toLowerCase();render()});
-  $('#mPrev').onclick=()=>{RP.anchor=periodRange(RP.p,RP.anchor,-1)[0];render()};
-  $('#mNext').onclick=()=>{if(!isCur){RP.anchor=periodRange(RP.p,RP.anchor,1)[0];render()}};
+  :`<div class="empty">Nothing spent ${RP.cat?'on '+esc(c0.name)+' ':''}in ${esc(periodName(RP.p,a,b))}.</div>`}</div>`;
+  bindPick($('#rPer'),'data-m',v=>{RP.p=v==='Range'?'custom':v.toLowerCase();if(RP.p==='custom'&&!RP.from){RP.from=sod(Date.now()-29*864e5);RP.to=sod(Date.now())}render()});
+  document.querySelectorAll('[data-cmp]').forEach(x=>x.onclick=()=>{RP.cmp=x.dataset.cmp;render()});
+  const rf=$('#rFrom'),rt=$('#rTo');
+  if(rf&&rt){const go=()=>{let f=rf.value?new Date(rf.value+'T00:00:00').getTime():0,t=rt.value?new Date(rt.value+'T00:00:00').getTime():0;if(!f||!t)return;if(f>t)[f,t]=[t,f];RP.from=f;RP.to=t;render()};rf.onchange=go;rt.onchange=go}
+  $('#mPrev').onclick=()=>{if(RP.p==='custom'){const[s0,e0]=periodRange('custom',0,-1);RP.from=s0;RP.to=e0-864e5}else RP.anchor=periodRange(RP.p,RP.anchor,-1)[0];render()};
+  $('#mNext').onclick=()=>{if(!isCur){if(RP.p==='custom'){const[s0,e0]=periodRange('custom',0,1);RP.from=s0;RP.to=e0-864e5}else RP.anchor=periodRange(RP.p,RP.anchor,1)[0];render()}};
   const rb=$('#rBack');if(rb)rb.onclick=()=>{RP.cat=null;render();scrollTo(0,0)};
   document.querySelectorAll('[data-rc]').forEach(x=>x.onclick=()=>{RP.cat=x.dataset.rc;render();scrollTo(0,0)});
-  const rl=$('#rList');if(rl)bindItems(rl);
+  const rl=$('#rList');if(rl){bindItems(rl);bindFilter('rf',RF,ex.slice().sort((x,y)=>y.ts-x.ts),'rList')}
   const cf=$('#cFix');if(cf)cf.onclick=()=>{S.fixed[RP.cat]=!S.fixed[RP.cat];if(!S.fixed[RP.cat])delete S.fixed[RP.cat];save();render()};
   const cb=$('#cBud');if(cb)cb.onclick=()=>budgetSheet(RP.cat);
   document.querySelectorAll('[data-bud]').forEach(x=>x.onclick=()=>{RP.cat=x.dataset.bud;render();scrollTo(0,0)});
