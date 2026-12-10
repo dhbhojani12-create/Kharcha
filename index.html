@@ -1108,7 +1108,14 @@ function ledger(c){
   for(let i=1;i<snaps.length;i++)if(snaps[i].seq<0)snaps[i]={...snaps[i],seq:snaps[i-1].seq};
   const h={...(c.hist||{})};addHist(h,c.journeys);
   const fares=Object.entries(h).map(([k,v])=>({k,...v})).filter(f=>f.amt>0).sort((a,b)=>a.seq-b.seq);
-  const tops=(c.topups||[]).slice().sort((a,b)=>a.ts-b.ts);
+  // 'I topped up' is often tapped after a card read already showed the money; count it once, in that read
+  const tops=(c.topups||[]).map(t=>{
+    for(let i=snaps.length-1;i>0;i--){const a=snaps[i-1],b=snaps[i];
+      if(b.ts>=t.ts||t.ts-b.ts>864e5)continue;
+      const spent=Object.values(h).filter(f=>f.seq>a.seq&&f.seq<=b.seq).reduce((x,f)=>x+f.amt,0);
+      const had=(c.topups||[]).some(u=>u!==t&&u.ts>a.ts&&u.ts<=b.ts);
+      if(!had&&b.bal-a.bal+spent>=t.amt-0.005)return{...t,ts:b.ts};}
+    return t;}).sort((a,b)=>a.ts-b.ts);
   const known=c.known||{};
   const fRow=f=>({ts:f.ts,amt:-f.amt,what:'Fare',sub:known[f.k]?'logged ✓':'not logged yet'});
   const tRow=t=>({ts:t.ts,amt:t.amt,what:'Top-up',sub:'recorded by you'});
@@ -1132,7 +1139,7 @@ function ledger(c){
     if(drop>0.005){let left=drop;
       while(qi<q.length&&q[qi].ts<=b.ts&&q[qi].amt<=left+0.005){F.push(q[qi]);left-=q[qi].amt;qi++}}
     else if(drop<-0.005){
-      while(qi<q.length&&q[qi].ts<=b.ts&&q[qi].ts>=day0(a.ts)){F.push(q[qi]);qi++}}
+      while(qi<q.length&&q[qi].seq<=b.seq&&q[qi].ts<=b.ts&&q[qi].ts>=day0(a.ts)){F.push(q[qi]);qi++}}
     const ev=[...F.map(fRow),...T.map(tRow)].sort((x,y)=>x.ts-y.ts);ev.forEach(e=>e.iv=i);
     const fSum=F.reduce((x,f)=>x+f.amt,0);
     const rest=Math.round((drop-fSum)*100)/100;
