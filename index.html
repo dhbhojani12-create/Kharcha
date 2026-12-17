@@ -273,6 +273,12 @@ html[data-theme="dark"] .hero{background:linear-gradient(140deg,#1a3a8f,#132a63)
 .quick3{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin-top:12px}
 .quick3 button{height:50px;border-radius:16px;font-weight:700;font-size:14.5px;background:var(--card);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;gap:6px}
 .quick3 button.a{background:var(--accent);color:#fff}
+.hstat{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;font-size:12px;color:#d6e2ff}
+.hstat b{display:block;font-size:17px;color:#fff;margin-top:2px}
+.hbal{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hbal button{background:var(--card);border-radius:16px;padding:10px 14px;text-align:left;box-shadow:var(--shadow);font-size:12.5px;color:var(--mut)}
+.hbal b{display:block;font-size:17px;color:var(--ink);margin-top:2px}
+#hOver{padding-top:2px}#hOver>.hero,#hOver>.quick3{flex:none}
 .warn{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;margin-top:12px;background:#fff6e0;border:1px solid #ffe2a3;color:#8a5a00;border-radius:14px;padding:11px 13px;font-size:13.5px;font-weight:600}
 html[data-theme="dark"] .warn{background:#2a2312;border-color:#4a3c14;color:#ffd98a}
 .av{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;flex:none;font-weight:800;font-size:16px;color:#fff}
@@ -592,6 +598,12 @@ function tripsSheet(k,card){
 }
 
 /* ---------- home ---------- */
+/** what is left in each account and on each travel card */
+function homeMoney(){
+  const t=(go,name,v,id)=>`<button data-go="${go}"${id?` data-card="${esc(id)}"`:''}><span>${esc(name)}</span><b>${inr(Math.round(v))}</b></button>`;
+  const h=S.accounts.map(a=>t('money',accLabel(a),accBal(a))).join('')+Object.values(loadCards().list||{}).filter(c=>c.balance!=null).map(c=>t('card',cardName(c),c.balance,c.id)).join('');
+  return h?`<div class="day"><span>Money left</span></div><div class="hbal">${h}</div>`:'';
+}
 let HV=(()=>{try{return localStorage.getItem('k_hv')==='stmt'?'stmt':'over'}catch(e){return'over'}})();
 function vHome(){
   const now=Date.now(),m=ym(now);
@@ -609,20 +621,26 @@ function vHome(){
     <button class="mbtn" id="hRep">Reports<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div>
   <div class="seg" id="hSeg" style="grid-template-columns:1fr 1fr;margin:0 0 12px"><button data-hv="over" class="${HV==='over'?'on':''}">Overview</button><button data-hv="stmt" class="${HV==='stmt'?'on':''}">Statement</button></div>
   ${HV==='stmt'?`<div class="small muted" style="margin:0 2px 8px">${MN[mm-1]} total ${inr(Math.round(tot))} · ${mon.length} ${mon.length===1?'entry':'entries'}</div>
-  ${filterBarHtml('hf',HF)}<div class="scr" id="hList"></div>`:`<div class="hero">
+  ${filterBarHtml('hf',HF)}<div class="scr" id="hList"></div>`:`<div class="scr" id="hOver"><div class="hero">
     <div style="display:flex;justify-content:space-between;align-items:center">
       <span class="lbl" style="font-weight:700;letter-spacing:.4px">SPENT IN ${MN[mm-1].toUpperCase()}</span>
       ${APP?`<span class="lbl" style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:4px;background:${needAcc?'#ffb74d':'#7dffb3'}"></span>${needAcc?'Capture off':'Capture on'}</span>`:''}
     </div>
     <div class="big g">${inr(Math.round(tot))}</div>
     <div class="pace"><i style="width:${Math.min(tot/ref*100,100).toFixed(1)}%"></i>${prevT?`<u style="left:${Math.min(prevT/ref*100,99.5).toFixed(1)}%"></u>`:''}</div>
-    <div class="pl"><span>Today ${inr(Math.round(sum(today)))} · ${inr(Math.round(perDay))} a day${dnow<dim&&mon.length?' · on pace for '+inr(Math.round(proj/10)*10):''}</span><span>${prevT?MN[(mm+10)%12]+' '+inr(Math.round(prevT)):''}</span></div>
+    ${prevT?`<div class="pl"><span>Line marks ${MN[(mm+10)%12]}</span><span>${inr(Math.round(prevT))}</span></div>`:''}
+    <div class="hstat"><div>Today<b>${inr(Math.round(sum(today)))}</b></div><div>A day<b>${inr(Math.round(perDay))}</b></div>${dnow<dim&&mon.length?`<div>Month-end<b>~${inr(Math.round(proj/10)*10)}</b></div>`:''}</div>
   </div>
   ${cs.length?`<div class="hchips">${cs.slice(0,8).map(([c,a])=>`<button data-hc="${c}">${esc((cat(c).emoji||'')+' '+cat(c).name)}<b>${inr(Math.round(a))}</b>${S.budgets[c]?`<span class="bd ${budState(a,S.budgets[c])==='hot'?'hot':''}">of ${inr(S.budgets[c])}</span>`:''}</button>`).join('')}</div>`:''}
   <div class="quick3"><button class="a" id="qCash">＋ Cash</button>${canVoice?'<button id="qVoice">🎤 Speak</button>':''}<button id="qUpi">＋ UPI</button></div>
-  ${needAcc?'<button class="banner" id="hAcc">⚡ Turn on instant capture</button>':''}`}`;
+  ${needAcc?'<button class="banner" id="hAcc">⚡ Turn on instant capture</button>':''}
+  ${homeMoney()}
+  ${recent.length?`<div class="day"><span>Recent</span><button class="lnk" id="hAll">See all</button></div><div class="list" id="hRec">${recent.slice(0,4).map(e=>itemRow(e)).join('')}</div>`:''}</div>`}`;
   document.querySelectorAll('#hSeg button').forEach(b=>b.onclick=()=>{HV=b.dataset.hv;try{localStorage.setItem('k_hv',HV)}catch(e){}vHome()});
   if(HV==='stmt'){bindItems($('#hList'));bindFilter('hf',HF,[...S.expenses].sort((x,y)=>y.ts-x.ts),'hList',120);$('#hRep').onclick=()=>{tab='reports';RP.p='month';RP.anchor=Date.now();RP.cat=null;render()};return}
+  const hr=$('#hRec');if(hr)bindItems(hr);
+  const ha=$('#hAll');if(ha)ha.onclick=()=>$('#hSeg [data-hv="stmt"]').click();
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.card)selCard=b.dataset.card;tab=b.dataset.go;render()});
   if(!canVoice)$('.quick3').style.gridTemplateColumns='1fr 1fr';
   $('#qCash').onclick=()=>addSheet({mode:'Cash'});
   $('#qUpi').onclick=()=>addSheet({mode:'UPI'});
@@ -1150,7 +1168,7 @@ function ledger(c){
     const ev=[...F.map(fRow),...T.map(tRow)].sort((x,y)=>x.ts-y.ts);ev.forEach(e=>e.iv=i);
     const fSum=F.reduce((x,f)=>x+f.amt,0);
     const rest=Math.round((drop-fSum)*100)/100;
-    if(rest>0.005)ev.push({ts:b.ts,amt:-rest,what:'Fares (not itemised)',sub:'trips the chip didn\'t list',unit:true,iv:i});
+    if(rest>0.005)ev.push({ts:b.ts,amt:-rest,what:'Fares (not itemised)',sub:c.manual?'spent since your last update':'trips the chip didn\'t list',unit:true,iv:i});
     else if(rest<-0.005)ev.push({ts:b.ts,amt:-rest,what:'Top-up',sub:'not recorded in Kharcha',iv:i});
     rows.push(...ev);
   }
@@ -1290,12 +1308,45 @@ function topUpSheet(id){
     sh.querySelector('#tOk').onclick=()=>{
       const a=parseAmt(sh.querySelector('#tAmt').value);if(!a)return toast('Enter an amount');
       const s=loadCards();const c=s.list[id];if(!c)return closeSheet();
-      c.topups=c.topups||[];c.topups.push({amt:a,ts:Date.now()});
+      c.topups=c.topups||[];const nowT=Date.now();c.topups.push({amt:a,ts:nowT});
+      if(c.manual&&c.balance!=null){c.snaps=c.snaps||[];addSnap(c.snaps,nowT,Math.round((c.balance+a)*100)/100,-1);c.balance=Math.round((c.balance+a)*100)/100;c.readAt=nowT}
       // the stored balance stays as last READ; the top-up is only used to explain the next change
       saveCards(s);
       const from=ta?picked(ta,'data-a'):'';
       if(from){S.moves.push({id:uid(),ts:Date.now(),kind:'card',from,to:null,amt:a,note:cardName(c)});save()}
-      closeSheet();render();toast('Top-up of '+inr(a)+' recorded'+(from?' · bank updated':'')+' – tap the card to refresh')}});
+      closeSheet();render();toast('Top-up of '+inr(a)+' recorded'+(from?' · bank updated':'')+(c.manual?'':' – tap the card to refresh'))}});
+}
+/* a card with no NFC: you type the balance, Kharcha works out the trips from how it drops */
+function addManualCard(){
+  openSheet(`<h3>Add a card</h3><div class="small muted">For a card your phone can't read. You enter its balance now and again later; Kharcha works out the spending between.</div>
+  <input id="mN" placeholder="Card name (Chalo, Bus pass…)" style="margin-top:10px">
+  <div class="lab">Balance on the card now</div><div class="amt"><span>₹</span><input id="mB" inputmode="decimal" placeholder="0" aria-label="Balance now"></div>
+  <button class="btn pri" id="mOk">Add card</button>`,sh=>{
+    setTimeout(()=>sh.querySelector('#mN').focus(),150);
+    sh.querySelector('#mOk').onclick=()=>{
+      const name=sh.querySelector('#mN').value.trim(),bal=parseAmt(sh.querySelector('#mB').value),raw=sh.querySelector('#mB').value.trim();
+      if(!name)return toast('Give the card a name');
+      if(!raw||!isFinite(parseFloat(raw.replace(/[^0-9.]/g,''))))return toast('Enter the balance');
+      const s2=loadCards(),id='m-'+uid(),ts=Date.now();
+      s2.list[id]={id,manual:true,name,balance:bal,readAt:ts,snaps:[{ts,bal,seq:-1}],topups:[],hist:{},journeys:[]};
+      saveCards(s2);selCard=id;closeSheet();render();toast(name+' added')}});
+}
+function updateBalanceSheet(id){
+  const c=loadCards().list[id];if(!c)return;
+  openSheet(`<h3>Update balance</h3><div class="small muted">Last noted: ${inr(c.balance)} · ${esc(dayLabel(c.readAt))}</div>
+  <div class="lab">Balance on the card now</div><div class="amt"><span>₹</span><input id="uB" inputmode="decimal" placeholder="0" aria-label="Balance now"></div>
+  <div class="small muted" id="uH" style="margin-top:8px;min-height:18px"></div>
+  <button class="btn pri" id="uOk">Save</button>`,sh=>{
+    setTimeout(()=>sh.querySelector('#uB').focus(),150);
+    const inp=sh.querySelector('#uB'),h=sh.querySelector('#uH');
+    inp.oninput=()=>{const raw=inp.value.trim();if(!raw){h.textContent='';return}
+      const d=Math.round((c.balance-parseAmt(raw))*100)/100;
+      h.textContent=d>0?inr(d)+' spent since last time':d<0?inr(-d)+' more than before – record the top-up first if you added money':'No change'};
+    sh.querySelector('#uOk').onclick=()=>{
+      const raw=inp.value.trim();if(!raw||!isFinite(parseFloat(raw.replace(/[^0-9.]/g,''))))return toast('Enter the balance');
+      const bal=parseAmt(raw),s2=loadCards(),cc=s2.list[id];if(!cc)return closeSheet();
+      const ts=Date.now();cc.snaps=cc.snaps||[];addSnap(cc.snaps,ts,bal,-1);
+      cc.balance=bal;cc.readAt=ts;saveCards(s2);closeSheet();render();toast('Balance updated')}});
 }
 function renameSheet(id){
   const c=loadCards().list[id];if(!c)return;
@@ -1337,7 +1388,7 @@ function miniCard(c,on){
   return `<div class="ccard${on?' on':''}" data-sel="${esc(c.id)}">
     <div class="ch"><span>${esc(cardName(c))}</span><button data-ren="${esc(c.id)}" aria-label="Edit ${esc(cardName(c))}">Edit</button></div>
     <span class="cb g">${c.balance!=null?inr(c.balance):'—'}</span>
-    <div class="cf">${last4?`<span class="pill">···· ${esc(last4)}</span>`:'<span></span>'}<span>Read ${esc(dayLabel(c.readAt))} ${esc(tm(c.readAt))}</span></div>
+    <div class="cf">${last4?`<span class="pill">···· ${esc(last4)}</span>`:'<span></span>'}<span>${c.manual?'Updated':'Read'} ${esc(dayLabel(c.readAt))} ${esc(tm(c.readAt))}</span></div>
   </div>`;
 }
 function cardDetail(c){
@@ -1371,23 +1422,25 @@ function vCard(){
   const cur=cards.find(c=>c.id===selCard);
   const busy=cardsBusy?`<div class="cpill">Hold the card against the upper back of your phone…</div>`:'';
   view.innerHTML=`<div id="cardsV"><div class="chead"><div><h2 class="g">Travel cards</h2>
-    <div class="small muted">${cards.length>1?cards.length+' cards · swipe to switch':cards.length?'Tap the card again to refresh':'Metro, Chalo or any NCMC card'}</div></div>
-    ${can&&cards.length?`<button class="nfcb${cardsBusy?' live':''}" id="tapB" aria-label="Tap a card to read it"><svg viewBox="0 0 24 24"><path d="M6 8.5a5 5 0 0 1 0 7M9.5 6a8.5 8.5 0 0 1 0 12M13 3.5a12 12 0 0 1 0 17"/></svg></button>`:''}</div>
+    <div class="small muted">${cards.length>1?cards.length+' cards · swipe to switch':cards.length?'Tap the card again to refresh':'Metro, Chalo or any NCMC card'}${cur&&cur.manual?' · entered by hand':''}</div></div>
+    <div style="display:flex;gap:8px"><button class="nfcb" data-addm="1" aria-label="Add a card without NFC" style="background:var(--card);color:var(--ink);box-shadow:var(--shadow)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    ${can&&cards.length?`<button class="nfcb${cardsBusy?' live':''}" id="tapB" aria-label="Tap a card to read it"><svg viewBox="0 0 24 24"><path d="M6 8.5a5 5 0 0 1 0 7M9.5 6a8.5 8.5 0 0 1 0 12M13 3.5a12 12 0 0 1 0 17"/></svg></button>`:''}</div></div>
   ${!can?`<div class="card"><b>Needs the latest app</b><div class="small muted" style="margin-top:4px">Card reading is part of the Kharcha Android app. Install the newest version to use it.</div></div>`:''}
   ${cardErr?`<div class="banner" style="margin-top:12px">${esc(cardErr)}</div>`:''}
   ${cards.length?busy:''}
   ${cards.length?`<div class="cstrip" id="cStrip">${cards.map(c=>miniCard(c,c.id===selCard)).join('')}</div>
   ${cards.length>1?`<div class="cdots" aria-hidden="true">${cards.map(c=>`<i${c.id===selCard?' class="on"':''}></i>`).join('')}</div>`:''}
-  <div class="scr" id="cScr"><div class="cact"><button class="btn" id="refB"${can?'':' disabled'}><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Refresh</button>
+  <div class="scr" id="cScr"><div class="cact">${cur&&cur.manual?`<button class="btn" data-upd="${esc(cur.id)}" id="updB"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Update balance</button>`:`<button class="btn" id="refB"${can?'':' disabled'}><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Refresh</button>`}
     <button class="btn" data-top="${esc(selCard)}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>I topped up</button></div>
-  ${APP&&APP.openSbi?`<button class="btn" id="sbiB" style="height:44px;font-size:14px;margin-top:10px">Top up on SBI ›</button>`:''}
+  ${APP&&APP.openSbi&&!(cur&&cur.manual)?`<button class="btn" id="sbiB" style="height:44px;font-size:14px;margin-top:10px">Top up on SBI ›</button>`:''}
   <div id="cDetail">${cardDetail(cur)}</div>
   <div class="small muted" style="text-align:center;margin-top:10px">Read only. Kharcha can never change your balance.</div></div>`:
   (can?`<div class="tapbox ${cardsBusy?'live':''}" id="tapBox" style="margin-top:14px">
     <div class="wave"><svg viewBox="0 0 24 24"><path d="M6 8a8 8 0 0 1 0 8M10 5a13 13 0 0 1 0 14M14 2a18 18 0 0 1 0 20"/><circle cx="3" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></div>
     <b>${cardsBusy?'Hold the card against your phone…':'Tap card to read'}</b>
     <div class="small muted">${cardsBusy?'Usually the upper back of the phone. Keep it still for a second.':'Read only — Kharcha can never change your balance. Each card is kept on its own.'}</div>
-  </div>`:'')}</div>`;
+  </div>`:'')}
+  ${cards.length?'':`<button class="btn" data-addm="1" style="margin-top:12px">＋ Add a card without NFC</button>`}</div>`;
   fitJourneys();
   const tb=$('#tapBox');if(tb&&!cardsBusy)tb.onclick=tapCard;
   const nb=$('#tapB');if(nb&&!cardsBusy)nb.onclick=tapCard;
@@ -1405,9 +1458,12 @@ function vCard(){
       [...strip.children].forEach((ch,i)=>ch.classList.toggle('on',i===best));
       document.querySelectorAll('.cdots i').forEach((d,i)=>d.classList.toggle('on',i===best));
       const tp=document.querySelector('.cact [data-top]');if(tp)tp.dataset.top=id;
+      if(!!cards[best].manual!==!!cur.manual)return render();
       $('#cDetail').innerHTML=cardDetail(cards[best]);fitJourneys()},120)},{passive:true});
   }
   $('#cardsV').addEventListener('click',ev=>{
+    if(ev.target.closest('[data-addm]'))return addManualCard();
+    const up=ev.target.closest('[data-upd]');if(up)return updateBalanceSheet(up.dataset.upd);
     const r=ev.target.closest('[data-ren]');if(r){ev.stopPropagation();return renameSheet(r.dataset.ren)}
     const t=ev.target.closest('[data-top]');if(t)return topUpSheet(t.dataset.top);
     const sp=ev.target.closest('[data-spend]');if(sp)return logSpend(sp.dataset.spend);
