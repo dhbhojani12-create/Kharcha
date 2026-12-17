@@ -601,7 +601,7 @@ function tripsSheet(k,card){
 /** what is left in each account and on each travel card */
 function homeMoney(){
   const t=(go,name,v,id)=>`<button data-go="${go}"${id?` data-card="${esc(id)}"`:''}><span>${esc(name)}</span><b>${inr(Math.round(v))}</b></button>`;
-  const h=S.accounts.map(a=>t('money',accLabel(a),accBal(a))).join('')+Object.values(loadCards().list||{}).filter(c=>c.balance!=null).map(c=>t('card',cardName(c),c.balance,c.id)).join('');
+  const h=S.accounts.map(a=>t('money',accLabel(a),accBal(a))).join('')+cardList().filter(c=>c.balance!=null).map(c=>t('card',cardName(c),c.balance,c.id)).join('');
   return h?`<div class="day"><span>Money left</span></div><div class="hbal">${h}</div>`:'';
 }
 let HV=(()=>{try{return localStorage.getItem('k_hv')==='stmt'?'stmt':'over'}catch(e){return'over'}})();
@@ -1105,7 +1105,15 @@ function saveCards(c){try{localStorage.setItem(CARDK,JSON.stringify(c))}catch(e)
 function syncCardsNative(c){if(!(APP&&APP.setCards))return;try{c=c||loadCards();
   const l=Object.values(c.list).sort((a,b)=>String(a.id).localeCompare(String(b.id))).map(x=>({name:cardName(x),last4:String(x.pan||'').slice(-4),balance:x.balance!=null?x.balance:null,readAt:x.readAt||0}));
   APP.setCards(JSON.stringify(l))}catch(e){}}
-const cardList=()=>Object.values(loadCards().list).sort((a,b)=>(b.readAt||0)-(a.readAt||0));
+/** a hand-entered card has no chip to read: money added to it is added to its balance straight away */
+function settleManual(){
+  const st=loadCards();let ch=false;
+  Object.values(st.list).filter(c=>c.manual&&c.balance!=null).forEach(c=>{
+    const p=(c.topups||[]).filter(t=>t.ts>(c.readAt||0));if(!p.length)return;
+    const ts=Math.max(...p.map(t=>t.ts)),bal=Math.round((c.balance+p.reduce((x,t)=>x+t.amt,0))*100)/100;
+    c.snaps=c.snaps||[];addSnap(c.snaps,ts,bal,-1);c.balance=bal;c.readAt=ts;ch=true});
+  if(ch)saveCards(st)}
+const cardList=()=>(settleManual(),Object.values(loadCards().list)).sort((a,b)=>(b.readAt||0)-(a.readAt||0));
 const jkey=j=>j.v===2?'v2-'+j.seq+'-'+j.ts:[j.seq,j.mins,j.term,j.op].join('-');
 const realJourneys=c=>(c.journeys||[]).filter(j=>j.v===2); // older builds misread the log; ignore those
 const cardName=c=>c.name||c.cardType||'Travel card';
