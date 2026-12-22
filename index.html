@@ -383,7 +383,7 @@ function load(){
       return s}}catch(e){}
   return{v:2,expenses:[],cats:DEF_CATS.slice(),rules:{},seen:{},theme:'light',themeV:2,names:{},fixed:{home:true},budgets:{},accounts:[],moves:[],lowSent:{}};
 }
-function save(){try{lowCheck()}catch(e){}try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Could not save – storage full?')}syncNative()}
+function save(){try{lowCheck()}catch(e){}try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Could not save – storage full?')}syncNative();try{syncSoon()}catch(e){}}
 /* today / this month totals for the home-screen widget */
 function syncTotals(){if(!(APP&&APP.setTotals))return;try{const n=new Date();const d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime();const m0=new Date(n.getFullYear(),n.getMonth(),1).getTime();
   let t=0,m=0;S.expenses.forEach(e=>{if(e.ts>=m0){m+=e.amt;if(e.ts>=d0)t+=e.amt}});
@@ -1100,7 +1100,7 @@ function loadCards(){try{const c=JSON.parse(localStorage.getItem(CARDK));if(c&&c
   try{const o=JSON.parse(localStorage.getItem('kharcha.card'));
     if(o&&o.balance!=null){const id=o.pan||'card';return{list:{[id]:{...o,id,topups:[]}}}}}catch(e){}
   return{list:{}}}
-function saveCards(c){try{localStorage.setItem(CARDK,JSON.stringify(c))}catch(e){}syncCardsNative(c)}
+function saveCards(c){try{localStorage.setItem(CARDK,JSON.stringify(c))}catch(e){}syncCardsNative(c);try{syncSoon()}catch(e){}}
 /* home-screen widget shows the last read balance of each card */
 function syncCardsNative(c){if(!(APP&&APP.setCards))return;try{c=c||loadCards();
   const l=Object.values(c.list).sort((a,b)=>String(a.id).localeCompare(String(b.id))).map(x=>({name:cardName(x),last4:String(x.pan||'').slice(-4),balance:x.balance!=null?x.balance:null,readAt:x.readAt||0}));
@@ -1665,6 +1665,7 @@ function vMore(){
     <button class="srow" id="catB">${sIco('tag')}<span class="s">Categories</span><span class="v">${S.cats.length}</span>${CHEV}</button>
     <button class="srow" id="expB">${sIco('save')}<span class="s">Export expenses (Excel, PDF, CSV)</span>${CHEV}</button>
     <button class="srow" id="nmB">${sIco('tag')}<span class="s">Payee names</span><span class="v">${Object.keys(S.names).length} named</span>${CHEV}</button>
+    <button class="srow" id="syB">${sIco('cloud')}<span class="s">Sync with Google Drive</span><span class="v">${syncOn()?(syncCfg().err?'Needs attention':'On'):'Off'}</span>${CHEV}</button>
     <button class="srow" id="bkSave">${sIco('save')}<span class="s">Save backup to phone</span><span class="v">${ago(S.lastBackup)}</span>${CHEV}</button>
     <label class="srow" style="cursor:pointer">${sIco('rest')}<span class="s">Restore from backup</span>${CHEV}<input type="file" accept=".json,.zip,application/json,application/zip" id="rs" hidden></label>
     ${APP&&!old?`<button class="srow" id="bkPool">${sIco('cloud')}<span class="s">${pool?'Back up to PoolDrive':'Back up to another app'}</span>${CHEV}</button>`:''}
@@ -1674,11 +1675,12 @@ function vMore(){
   <div class="card" style="padding:4px 16px"><button class="srow" id="thB">${sIco('moon')}<span class="s">Theme</span><span class="v">${{system:'System',light:'Light',dark:'Dark'}[S.theme]}</span>${CHEV}</button></div>
   <div class="ghead">Danger zone</div>
   <div class="card" style="padding:4px 16px"><button class="srow" id="wipe">${sIco('trash')}<span class="s" style="color:var(--red)">Erase all data</span>${CHEV}</button></div>
-  <div class="foot">Kharcha ${VERSION} · your data stays on this phone</div>`;
+  <div class="foot">Kharcha ${VERSION} · ${syncOn()?'synced through your Google Drive':'your data stays on this phone'}</div>`;
   if(APP){const ab=$('#accB');if(ab)ab.onclick=()=>APP.openAccessibilitySettings();
     const ai=$('#accInfo');if(ai)ai.onclick=e=>{e.preventDefault();APP.openAppInfo()};
     $('#diagB').onclick=diagSheet;
     const bp=$('#bkPool');if(bp)bp.onclick=()=>backupTo(pool?'pool':'share')}
+  $('#syB').onclick=syncSheet;
   $('#bkSave').onclick=()=>backupTo('save');
   $('#rs').onchange=ev=>{const f=ev.target.files[0];if(f)restore(f)};
   $('#catB').onclick=catSheet;
@@ -1714,6 +1716,124 @@ function diagSheet(){
   <button class="btn pri" id="dOk">Close</button>`,sh=>{sh.querySelector('#dOk').onclick=closeSheet});
 }
 
+/* ---------- sync through your Google Drive ----------
+   Uses the same "stay signed in" set up in PoolDrive (one small file in your Drive).
+   Every device merges with that file, so nothing is lost if both were used. */
+const SYNCK='kharcha.sync',SYNCB='kharcha.syncbase',SYNCF='Kharcha sync (do not delete).json';
+const NOSYNC=['theme','themeV','lowSent','lastBackup','v','backupAt'];
+var syncBusy=false,syncApplying=false,syncTimer=0;
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const syncCfg=()=>lsGet(SYNCK);
+const syncOn=()=>{const c=syncCfg();return !!(c&&c.rt&&c.authUrl)};
+const hsh=x=>{const s=JSON.stringify(x===undefined?null:x);let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)+'.'+s.length};
+const mapOf=v=>{const m={};
+  if(Array.isArray(v))v.forEach(x=>{m[x&&typeof x==='object'&&x.id!=null?'i'+x.id:'h'+hsh(x)]=x});
+  else if(v&&typeof v==='object')Object.keys(v).forEach(k=>{m['k'+k]=v[k]});
+  else m._=v;
+  return m};
+const hashes=v=>{const m=mapOf(v),o={};Object.keys(m).forEach(k=>o[k]=hsh(m[k]));return o};
+/** three-way merge of one list/object, item by item, against what both sides last agreed on */
+function merge3(bh,l,r,pref){
+  const L=mapOf(l),R=mapOf(r),out={};
+  new Set([...Object.keys(L),...Object.keys(R)]).forEach(k=>{
+    const inL=k in L,inR=k in R,b=bh?bh[k]:undefined;
+    if(inL&&inR){const hl=hsh(L[k]),hr=hsh(R[k]);
+      out[k]=hl===hr?L[k]:b===undefined?pref(L[k],R[k]):hl===b?R[k]:hr===b?L[k]:pref(L[k],R[k])}
+    else if(inL){if(b===undefined||hsh(L[k])!==b)out[k]=L[k]}   // gone on the other device: drop it unless edited here
+    else{if(b===undefined||hsh(R[k])!==b)out[k]=R[k]}});
+  if(Array.isArray(l))return Object.keys(out).map(k=>out[k]);
+  if('_' in out&&Object.keys(out).length===1)return out._;
+  const o={};Object.keys(out).forEach(k=>o[k.slice(1)]=out[k]);return o}
+const newer=(a,b)=>((b&&b.readAt)||0)>((a&&a.readAt)||0)?b:a;
+function mergeState(base,lS,lC,rS,rC){
+  const S2={},keys=new Set([...Object.keys(lS),...Object.keys(rS||{})].filter(k=>!NOSYNC.includes(k)));
+  keys.forEach(k=>{const lv=lS[k],rv=(rS||{})[k];
+    S2[k]=rv===undefined?lv:lv===undefined?rv:merge3(base&&base.S&&base.S[k],lv,rv,(a)=>a)});
+  const C2=Object.assign({},lC);
+  C2.list=merge3(base&&base.C,(lC&&lC.list)||{},(rC&&rC.list)||{},newer);
+  return{S:S2,C:C2}}
+const baseOf=m=>{const o={S:{},C:hashes(m.C.list||{})};Object.keys(m.S).forEach(k=>o.S[k]=hashes(m.S[k]));return o};
+const dropLocal=s=>{const o={};Object.keys(s).forEach(k=>{if(!NOSYNC.includes(k))o[k]=s[k]});return o};
+
+async function syncToken(cf){
+  if(cf.tok&&cf.exp>Date.now()+60000)return cf.tok;
+  const r=await fetch(cf.authUrl,{method:'POST',body:JSON.stringify({op:'refresh',refresh_token:cf.rt})});
+  const j=await r.json();
+  if(!j.access_token)throw new Error(j.error==='invalid_grant'?'Google sign-in expired – set up sync again':(j.error_description||j.error||'Sign-in failed'));
+  cf.tok=j.access_token;cf.exp=Date.now()+(j.expires_in||3000)*1000;if(j.refresh_token)cf.rt=j.refresh_token;lsSet(SYNCK,cf);return cf.tok}
+const DRV='https://www.googleapis.com/drive/v3/files',UPL='https://www.googleapis.com/upload/drive/v3/files';
+async function gj(tok,url,opt){const r=await fetch(url,Object.assign({},opt,{headers:Object.assign({Authorization:'Bearer '+tok},(opt&&opt.headers)||{})}));
+  if(!r.ok)throw new Error('Google Drive said '+r.status);return r}
+async function findSyncFile(tok){
+  const q=encodeURIComponent("name='"+SYNCF+"' and trashed=false");
+  const j=await(await gj(tok,DRV+'?q='+q+'&orderBy=createdTime&pageSize=1&fields=files(id)')).json();
+  return j.files&&j.files[0]}
+async function putSyncFile(tok,f,doc){
+  const body=JSON.stringify(doc);
+  if(f)return gj(tok,UPL+'/'+f.id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body});
+  const bd='kh'+Date.now(),meta=JSON.stringify({name:SYNCF,mimeType:'application/json'});
+  return gj(tok,UPL+'?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},
+    body:'--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+meta+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+bd+'--'})}
+
+async function syncNow(manual){
+  const cf=syncCfg();if(!cf||!cf.rt||syncBusy)return;
+  syncBusy=true;
+  try{
+    const tok=await syncToken(cf),f=await findSyncFile(tok);
+    let remote=null;if(f)remote=await(await gj(tok,DRV+'/'+f.id+'?alt=media')).json();
+    const lS=dropLocal(S),lC=loadCards(),base=lsGet(SYNCB);
+    const m=mergeState(base,lS,lC,remote&&remote.S,remote&&remote.C);
+    const changedHere=hsh(m.S)!==hsh(lS)||hsh(m.C.list)!==hsh(lC.list||{});
+    const changedThere=!remote||hsh(m.S)!==hsh(remote.S)||hsh(m.C.list)!==hsh((remote.C&&remote.C.list)||{});
+    if(changedHere){syncApplying=true;try{
+      Object.keys(m.S).forEach(k=>{S[k]=m.S[k]});
+      try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+      saveCards(m.C);try{syncNative()}catch(e){}
+      }finally{syncApplying=false}}
+    if(changedThere)await putSyncFile(tok,f,{app:'kharcha',v:1,at:Date.now(),S:m.S,C:m.C});
+    lsSet(SYNCB,baseOf(m));
+    const c2=syncCfg()||cf;c2.last=Date.now();c2.err='';lsSet(SYNCK,c2);
+    if(changedHere)render();
+    if(manual)toast(changedHere?'Synced – got newer data':'Synced ✓');
+  }catch(e){const c2=syncCfg();if(c2){c2.err=String(e.message||e);lsSet(SYNCK,c2)}
+    if(manual)toast('Sync failed: '+(e.message||e))}
+  finally{syncBusy=false;if(tab==='more'&&!document.querySelector('#sheet.open,#ov.open'))render()}}
+function syncSoon(){if(syncApplying||!syncOn())return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow(false),4000)}
+
+/* set-up: reuse a PoolDrive sign-in from this browser, or paste a key made on another device */
+function poolAccounts(){const a=lsGet('pooldrive.accounts.v1'),c=lsGet('pooldrive.cfg.v1');
+  return{url:c&&c.authUrl,list:Array.isArray(a)?a.filter(x=>x&&x.email):[]}}
+function syncSheet(){
+  const cf=syncCfg(),on=syncOn(),pa=poolAccounts();
+  const usable=pa.url?pa.list.filter(a=>a.rt):[];
+  openSheet(`<h3>Sync with Google Drive</h3>
+  ${on?`<div class="small muted">On · ${esc(cf.email||'your Google account')} · ${cf.last?'synced '+ago(cf.last):'not synced yet'}</div>
+    ${cf.err?`<div class="banner" style="margin-top:8px">${esc(cf.err)}</div>`:''}
+    <button class="btn pri" id="syNow">Sync now</button>
+    <button class="btn" id="syKey">Copy sync key for another device</button>
+    <div class="small muted" style="margin:6px 2px">The key lets another device join. Keep it private, like a password.</div>
+    <button class="btn" id="syOff"><span style="color:var(--red)">Turn off sync on this device</span></button>`
+  :`<div class="small muted">Keeps your phone and web version up to date through one small file in your Google Drive. Your data goes nowhere else.</div>
+    ${usable.length?`<div class="lab">Use your PoolDrive sign-in</div>${usable.map(a=>`<button class="btn" data-pa="${esc(a.email)}">${esc(a.email)}</button>`).join('')}`
+      :pa.list.length?`<div class="banner" style="margin-top:10px">PoolDrive is here but "Stay signed in" is not on. Open PoolDrive → Accounts → tap "Stay signed in" on one account, then come back.</div>`:''}
+    <div class="lab">Or paste a sync key from your other device</div>
+    <textarea id="syIn" rows="3" placeholder="Paste sync key" style="width:100%"></textarea>
+    <button class="btn pri" id="syJoin">Connect</button>
+    <div class="small muted" style="margin:8px 2px">No key yet? On the laptop (same browser as PoolDrive) open Kharcha → Settings → Sync, pick your account, then tap "Copy sync key".</div>`}
+  <button class="btn" id="syX">Close</button>`,sh=>{
+    const q=s=>sh.querySelector(s);
+    q('#syX').onclick=closeSheet;
+    const start=async c=>{lsSet(SYNCK,c);localStorage.removeItem(SYNCB);closeSheet();toast('Connecting…');await syncNow(true);render()};
+    if(on){
+      q('#syNow').onclick=async()=>{closeSheet();await syncNow(true)};
+      q('#syKey').onclick=async()=>{const k=btoa(JSON.stringify({u:cf.authUrl,r:cf.rt,e:cf.email||''}));
+        try{await navigator.clipboard.writeText(k);toast('Sync key copied')}catch(e){q('#syKey').insertAdjacentHTML('afterend','<textarea readonly rows="3" style="width:100%">'+k+'</textarea>');q('textarea').select()}};
+      q('#syOff').onclick=()=>{if(!confirm('Stop syncing on this device? Your data here stays as it is.'))return;localStorage.removeItem(SYNCK);localStorage.removeItem(SYNCB);closeSheet();render()};
+    }else{
+      sh.querySelectorAll('[data-pa]').forEach(b=>b.onclick=()=>{const a=usable.find(x=>x.email===b.dataset.pa);start({authUrl:pa.url,rt:a.rt,email:a.email})});
+      q('#syJoin').onclick=()=>{try{const j=JSON.parse(atob(q('#syIn').value.trim()));if(!j.u||!j.r)throw 0;start({authUrl:j.u,rt:j.r,email:j.e})}catch(e){toast('That is not a valid sync key')}}}})}
+
 /* ---------- start ---------- */
 applyTheme();render();
 const qa=new URLSearchParams(location.search).get('a');
@@ -1723,6 +1843,8 @@ else if(qa==='month'){tab='reports';RP.p='month';RP.anchor=Date.now();RP.cat=nul
 else if(qa==='money'){tab='money';render()}
 else if(qa==='card'){tab='card';render()}
 try{syncCardsNative()}catch(e){}
+if(syncOn()){setTimeout(()=>syncNow(false),1200);setInterval(()=>{if(document.visibilityState==='visible')syncNow(false)},120000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow(false)})}
 if(location.search)history.replaceState(null,'',location.pathname);
 if(APP){syncNative();setTimeout(()=>window.kharchaPoll(),500);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>{window.kharchaPoll();render()},300)})}
