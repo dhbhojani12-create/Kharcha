@@ -341,8 +341,14 @@ html[data-theme="dark"] .card.danger-card{border-color:rgba(255,180,171,.3)}
 .catrow{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
 .catrow span{flex:1;font-weight:600}
 .catrow button{color:var(--red);font-size:13px;font-weight:600}
-.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#181C1C;color:#EEF1F0;padding:10px 16px;border-radius:var(--r-md);z-index:60;font-size:13.5px;font-weight:500;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.22)}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#181C1C;color:#EEF1F0;padding:10px 16px;border-radius:var(--r-md);z-index:60;font-size:13.5px;font-weight:500;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.22);display:inline-flex;align-items:center;gap:12px}
+.toast button{border:0;background:none;color:#84D4D3;font-weight:700;font-size:13px;padding:2px 4px;cursor:pointer;white-space:nowrap}
 html[data-theme="dark"] .toast{background:#E0E3E2;color:#181C1C}
+html[data-theme="dark"] .toast button{color:#005454}
+.cfmbts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.cfmbts .btn{margin-top:0}
+.fnote{margin-top:8px;padding:8px 10px;border-radius:var(--r);background:var(--accent-soft);color:var(--accent-ink);font-size:12px;display:flex;align-items:center;gap:6px}
+.fnote .ms{font-size:16px;flex:none}
 .foot{text-align:center;color:var(--mut);font-size:13px;margin:20px 0 8px}
 
 /* Travel Cards */
@@ -548,7 +554,28 @@ function dayLabel(t){const n=Date.now();if(sameDay(t,n))return'Today';if(sameDay
 function dtLocal(t){const d=new Date(t);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
 const dmy=t=>{const d=new Date(t);return d.getDate()+' '+MN[d.getMonth()]+' '+d.getFullYear()};
 const iso=t=>{const d=new Date(t);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
-function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2300)}
+function toast(m,actLabel,actFn){document.querySelectorAll('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';const sp=document.createElement('span');sp.textContent=m;t.appendChild(sp);
+  let tm2=setTimeout(()=>t.remove(),actFn?4500:2300);
+  if(actLabel&&actFn){const b=document.createElement('button');b.type='button';b.textContent=actLabel;b.onclick=()=>{clearTimeout(tm2);t.remove();actFn()};t.appendChild(b)}
+  document.body.appendChild(t)}
+function confirmSheet(title,msg,okLabel,onOk,opts){opts=opts||{};
+  openSheet(`<div class="shhead"><h3>${esc(title)}</h3><button type="button" class="shx" id="cfX" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button></div>
+  <div class="small muted" style="line-height:1.5">${esc(msg)}</div>
+  <div class="cfmbts"><button type="button" class="btn" id="cfNo">${esc(opts.cancelLabel||'Cancel')}</button><button type="button" class="btn ${opts.danger?'danger':'pri'}" id="cfYes">${esc(okLabel||'Confirm')}</button></div>`,sh=>{
+    sh.querySelector('#cfX').onclick=closeSheet;
+    sh.querySelector('#cfNo').onclick=()=>{closeSheet();opts.onCancel&&opts.onCancel()};
+    sh.querySelector('#cfYes').onclick=()=>{closeSheet();onOk&&onOk()}})}
+function openPdfHtml(html,fname){
+  if(APP&&APP.openFile){APP.openFile(fname+'.html',b64of(html),'text/html');toast('Opening – choose Print → Save as PDF');return}
+  try{
+    const old=document.getElementById('kPrintFr');if(old)old.remove();
+    const fr=document.createElement('iframe');fr.id='kPrintFr';
+    fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(fr);
+    const bodyHtml=html.replace(new RegExp('<scr'+'ipt[\\s\\S]*?<\\/scr'+'ipt>','gi'),'');
+    fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();toast('Print dialog opened','Download',()=>deliver(fname+'.html',b64of(html),'text/html',new Blob([html],{type:'text/html'})))}catch(e){deliver(fname+'.html',b64of(html),'text/html',new Blob([html],{type:'text/html'}))}};
+    fr.srcdoc=bodyHtml;
+  }catch(e){deliver(fname+'.html',b64of(html),'text/html',new Blob([html],{type:'text/html'}))}}
 function loadScript(src){return new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`))return res();const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Needs internet the first time'));document.head.appendChild(s)})}
 const loadXLSX=()=>window.XLSX?Promise.resolve():loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
 const parseAmt=v=>{const n=parseFloat(String(v).replace(/[^0-9.]/g,''));return isFinite(n)?Math.round(n*100)/100:0};
@@ -592,7 +619,8 @@ function addSheet(e){
   <div class="amt"><span>₹</span><input id="fAmt" inputmode="decimal" placeholder="0" value="${x.amt||''}" aria-label="Amount"></div>
   <div class="small muted" style="text-align:center;font-weight:600">${esc(dayLabel(x.ts))} · ${esc(tm(x.ts))}</div>
   <div style="margin-top:14px">${segHtml('fMode',MODES,x.mode)}</div>
-  ${S.accounts.length?`<div class="lab">Paid from</div><div class="pick" id="fAcc">${S.accounts.map(a=>`<button type="button" data-a="${a.id}" class="${a.id===(x.acc&&accById(x.acc)?x.acc:accOf(x))?'on':''}"><span class="ms" aria-hidden="true" style="color:${a.type==='cash'?'var(--ok)':'inherit'}">${a.type==='cash'?'payments':'account_balance'}</span><span>${esc(a.type==='cash'?a.name||'Cash':a.name)}${a.type==='bank'&&a.last4?` <span class="mono" style="font-size:11px;opacity:.8">··${esc(a.last4)}</span>`:''}</span></button>`).join('')}</div>`:''}
+  <div class="fnote" id="fCardNote" style="${x.mode==='Card'?'':'display:none'}"><span class="ms" aria-hidden="true">info</span><span>Card expenses aren't deducted from a bank account. Travel card fares can also be logged from the Cards tab.</span></div>
+  ${S.accounts.length?`<div class="lab" id="fAccL" style="${x.mode==='Card'?'display:none':''}">Paid from</div><div class="pick" id="fAcc" style="${x.mode==='Card'?'display:none':''}">${S.accounts.map(a=>`<button type="button" data-a="${a.id}" class="${a.id===(x.acc&&accById(x.acc)?x.acc:accOf(x))?'on':''}"><span class="ms" aria-hidden="true" style="color:${a.type==='cash'?'var(--ok)':'inherit'}">${a.type==='cash'?'payments':'account_balance'}</span><span>${esc(a.type==='cash'?a.name||'Cash':a.name)}${a.type==='bank'&&a.last4?` <span class="mono" style="font-size:11px;opacity:.8">··${esc(a.last4)}</span>`:''}</span></button>`).join('')}</div>`:''}
   <div class="lab">Category</div>
   ${catGrid(x.cat,'fCats')}
   <div class="chips" id="fMeal" style="margin-top:10px">${quickBtns(x.cat,x.note)}</div>
@@ -610,10 +638,11 @@ function addSheet(e){
     meal.addEventListener('click',ev=>{const b=ev.target.closest('[data-meal]');if(!b)return;const n=sh.querySelector('#fNote');
       const on=n.value.trim().toLowerCase()!==b.dataset.meal.toLowerCase();n.value=on?b.dataset.meal:'';
       meal.querySelectorAll('button').forEach(z=>z.classList.toggle('on',on&&z===b))});
-    const fa=sh.querySelector('#fAcc');
-    bindPick(sh.querySelector('#fMode'),'data-m',m=>{if(!fa)return;const cur=accById(picked(fa,'data-a'));let want=null;
+    const fa=sh.querySelector('#fAcc'),fal=sh.querySelector('#fAccL'),fcn=sh.querySelector('#fCardNote');
+    bindPick(sh.querySelector('#fMode'),'data-m',m=>{const isC=m==='Card';if(fcn)fcn.style.display=isC?'':'none';if(fal)fal.style.display=isC?'none':'';if(!fa)return;fa.style.display=isC?'none':'';
+      const cur=accById(picked(fa,'data-a'));let want=null;
+      if(isC){fa.querySelectorAll('button').forEach(b=>b.classList.remove('on'));return}
       if(m==='Cash')want=cashAcc();else if((m==='UPI'||m==='Bank')&&(!cur||cur.type==='cash'))want=defBank();
-      if(m==='Card'){fa.querySelectorAll('button').forEach(b=>b.classList.remove('on'));return}
       if(want){fa.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.a===want.id))}});
     if(fa)bindPick(fa,'data-a',id=>{const a=accById(id);const ms=sh.querySelector('#fMode');const m=picked(ms,'data-m');
       const set=v=>ms.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===v));
@@ -624,10 +653,14 @@ function addSheet(e){
     sh.querySelector('#fSave').onclick=()=>{
       const amt=parseAmt(sh.querySelector('#fAmt').value);if(!amt){toast('Enter an amount');return}
       const c=picked(cats,'data-c');if(!c){cats.classList.add('err');toast('Pick a category');return}
-      const r={...x,amt,cat:c,acc:fa?picked(fa,'data-a')||undefined:x.acc,mode:picked(sh.querySelector('#fMode'),'data-m')||'UPI',payee:sh.querySelector('#fPayee').value.trim(),note:sh.querySelector('#fNote').value.trim(),ts:new Date(sh.querySelector('#fTs').value).getTime()||Date.now()};
+      const md=picked(sh.querySelector('#fMode'),'data-m')||'UPI';
+      const r={...x,amt,cat:c,acc:md==='Card'?undefined:(fa?picked(fa,'data-a')||undefined:x.acc),mode:md,payee:sh.querySelector('#fPayee').value.trim(),note:sh.querySelector('#fNote').value.trim(),ts:new Date(sh.querySelector('#fTs').value).getTime()||Date.now()};
       if(x.id){const i=S.expenses.findIndex(z=>z.id===x.id);S.expenses[i]=r}else{r.id=uid();r.src=x.src||'manual';S.expenses.push(r)}
       learn(r.payee,c);save();closeSheet();render();toast('Saved ✓')};
-    const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{if(!confirm('Delete this expense?'))return;S.expenses=S.expenses.filter(z=>z.id!==x.id);save();closeSheet();render();toast('Deleted')};
+    const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{
+      const snap=Object.assign({},x),idx=S.expenses.findIndex(z=>z.id===x.id);
+      S.expenses=S.expenses.filter(z=>z.id!==x.id);save();closeSheet();render();
+      toast('Deleted','Undo',()=>{if(!S.expenses.some(z=>z.id===snap.id)){S.expenses.splice(Math.max(0,idx),0,snap);save();render();toast('Restored ✓')}})};
   });
 }
 
@@ -1140,9 +1173,7 @@ function vAccount(a){
     const mv=ev.target.closest('[data-mid]');if(mv){const m=S.moves.find(x=>x.id===mv.dataset.mid);if(m)moveEditSheet(m)}});
     if(MV.month===cur)sc.scrollTop=sc.scrollHeight}
   const doc=()=>accDoc(a,{opening,closing,openTs,rows,out,inn,mon:new Date(y,mm-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'})});
-  $('#aPdf').onclick=()=>{const html=doc();const fn=(accLabel(a)+'-statement-'+MV.month).replace(/[^A-Za-z0-9-]+/g,'-');
-    if(APP&&APP.openFile){APP.openFile(fn+'.html',b64of(html),'text/html');toast('Opening – choose Print → Save as PDF');return}
-    const blob=new Blob([html],{type:'text/html'});const w=window.open(URL.createObjectURL(blob),'_blank');if(!w)deliver(fn+'.html',b64of(html),'text/html',blob)};
+  $('#aPdf').onclick=()=>{const html=doc();const fn=(accLabel(a)+'-statement-'+MV.month).replace(/[^A-Za-z0-9-]+/g,'-');openPdfHtml(html,fn)};
   $('#aShare').onclick=()=>{const t=accLabel(a)+' – '+new Date(y,mm-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'\nOpening '+inr(opening)+' · Out −'+inr(out)+' · In +'+inr(inn)+' · Closing '+inr(closing)+'\n\n'+rows.map(r=>dmon(r.ts)+'  '+r.what+'  '+(r.amt<0?'−':'+')+n2(Math.abs(r.amt))+'  bal '+n2(r.bal)).join('\n');
     if(APP&&APP.shareFile){APP.shareFile((accLabel(a)+'-statement.txt').replace(/[^A-Za-z0-9.-]+/g,'-'),b64of(t),'text/plain','');return}
     if(navigator.share)navigator.share({text:t}).catch(()=>{});else{try{navigator.clipboard.writeText(t);toast('Copied ✓')}catch(e){}}};
@@ -1185,8 +1216,8 @@ function accSheet(a,type){
       else{const raw=sh.querySelector('#aOpen').value;const open=parseAmt(raw)*(String(raw).trim().startsWith('-')?-1:1);
         const n={id:uid(),type:t,name,last4:t==='bank'?l4:'',open,openTs:Date.now(),low,def};if(def)S.accounts.forEach(z=>z.def=false);S.accounts.push(n)}
       save();closeSheet();render();toast('Saved ✓')};
-    const d=sh.querySelector('#aDel');if(d)d.onclick=()=>{if(!confirm('Remove '+accLabel(a)+'? Your expenses stay, they just won’t be linked to it.'))return;
-      S.accounts=S.accounts.filter(z=>z.id!==a.id);S.moves=S.moves.filter(m=>m.from!==a.id&&m.to!==a.id);S.expenses.forEach(e=>{if(e.acc===a.id)delete e.acc});MV.acc=null;save();closeSheet();render()};
+    const d=sh.querySelector('#aDel');if(d)d.onclick=()=>confirmSheet('Remove account?','Remove '+accLabel(a)+'? Your expenses stay, they just won’t be linked to it.','Remove',()=>{
+      S.accounts=S.accounts.filter(z=>z.id!==a.id);S.moves=S.moves.filter(m=>m.from!==a.id&&m.to!==a.id);S.expenses.forEach(e=>{if(e.acc===a.id)delete e.acc});MV.acc=null;save();render();toast('Account removed')},{danger:true});
   });
 }
 function fixSheet(a){
@@ -1199,42 +1230,90 @@ function fixSheet(a){
       const act=parseAmt(v)*(v.trim().startsWith('-')?-1:1);const d=Math.round((act-b)*100)/100;if(!d){closeSheet();toast('Already matches ✓');return}
       S.moves.push({id:uid(),ts:Date.now(),kind:'fix',to:a.id,amt:d});save();closeSheet();render();toast('Balance set to '+inr(act))}});
 }
+function applyCardTopup(cid,amt,ts){
+  const st=loadCards(),c=st.list[cid];if(!c)return null;
+  c.topups=c.topups||[];c.topups.push({amt,ts});
+  if(c.manual&&c.balance!=null){const nb=Math.round((c.balance+amt)*100)/100;c.snaps=c.snaps||[];addSnap(c.snaps,ts,nb,-1);c.balance=nb;c.readAt=ts}
+  saveCards(st);return c;
+}
+function reverseCardTopup(m){
+  if(!m||m.kind!=='card')return null;
+  const st=loadCards();
+  let cid=m.cardId&&st.list[m.cardId]?m.cardId:null;
+  if(!cid)cid=Object.keys(st.list).find(k=>cardName(st.list[k])===(m.note||'').replace(/ top-up$/i,''));
+  const c=cid?st.list[cid]:null;if(!c)return null;
+  c.topups=c.topups||[];
+  let idx=m.topupTs?c.topups.findIndex(t=>t.ts===m.topupTs):-1;
+  if(idx<0){let bd=1e18;c.topups.forEach((t,i)=>{if(Math.abs(t.amt-m.amt)<0.01){const d=Math.abs(t.ts-m.ts);if(d<bd&&d<60000){bd=d;idx=i}}})}
+  const removed=idx>=0?c.topups.splice(idx,1)[0]:null;
+  if(c.manual&&c.balance!=null&&removed){const nb=Math.round((c.balance-removed.amt)*100)/100;c.balance=nb;if(Array.isArray(c.snaps))c.snaps=c.snaps.filter(sn=>!(sn.ts===removed.ts&&sn.seq===-1));saveCards(st);return{cid,removed,manual:true}}
+  saveCards(st);return{cid,removed,manual:false};
+}
 function moveSheet(kind,toId){
   if(!S.accounts.length){toast('Add an account first');return accSheet()}
   const cards=(typeof cardList==='function'?cardList():[]);
   const isIn=kind==='in';
-  const accBtns=(id,sel)=>`<div class="pick" id="${id}">${S.accounts.map(a=>`<button type="button" data-a="${a.id}" class="${a.id===sel?'on':''}">${a.type==='cash'?'💵':'🏦'} ${esc(accLabel(a))}</button>`).join('')}</div>`;
+  const accBtns=(id,sel)=>`<div class="pick" id="${id}">${S.accounts.map(a=>`<button type="button" data-a="${a.id}" class="${a.id===sel?'on':''}">${a.type==='cash'?'<span class="ms" aria-hidden="true" style="color:var(--ok)">payments</span>':'<span class="ms" aria-hidden="true">account_balance</span>'} ${esc(accLabel(a))}</button>`).join('')}</div>`;
   const bank=defBank(),cash=cashAcc();
-  openSheet(`<h3>${isIn?'Money in':'Transfer'}</h3>
+  openSheet(`<div class="shhead"><h3>${isIn?'Money in':'Transfer'}</h3><button type="button" class="shx" id="mvX" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button></div>
   <div class="amt"><span>₹</span><input id="mvA" inputmode="decimal" placeholder="0" aria-label="Amount"></div>
   ${isIn?`<div class="lab">Into</div>${accBtns('mvTo',toId||(bank||S.accounts[0]).id)}
-    <div class="lab">From / note</div><input id="mvN" placeholder="Salary, from a friend, refund…">`
+    <div class="lab">From / note</div><input id="mvN" placeholder="Salary, from a friend, refund…" style="margin-bottom:8px">
+    <input id="mvTs" type="datetime-local" value="${dtLocal(Date.now())}" aria-label="Date and time">`
   :`<div class="lab">Type</div><div class="chips" id="mvK"><button type="button" data-k="atm" class="on">ATM withdrawal</button><button type="button" data-k="bank">Bank → bank</button>${cards.length?'<button type="button" data-k="card">Travel card top-up</button>':''}</div>
     <div class="lab">From</div>${accBtns('mvFrom',(bank||S.accounts[0]).id)}
     <div class="lab" id="mvToL">To</div><div id="mvToW">${accBtns('mvTo',(cash||S.accounts[S.accounts.length-1]).id)}</div>
-    <div id="mvCardW" style="display:none"><div class="pick" id="mvCard">${cards.map((c,i)=>`<button type="button" data-cd="${esc(c.id)}" class="${i?'':'on'}">🚇 ${esc(cardName(c))}${c.pan?' ··'+esc(c.pan.slice(-4)):''}</button>`).join('')}</div></div>`}
+    <div id="mvCardW" style="display:none"><div class="pick" id="mvCard">${cards.map((c,i)=>`<button type="button" data-cd="${esc(c.id)}" class="${i?'':'on'}"><span class="ms" aria-hidden="true">directions_subway</span> ${esc(cardName(c))}${c.pan?' ··'+esc(c.pan.slice(-4)):''}</button>`).join('')}</div></div>
+    <input id="mvTs" type="datetime-local" value="${dtLocal(Date.now())}" aria-label="Date and time" style="margin-top:10px">`}
   <div class="small muted" style="text-align:center;margin-top:12px">${isIn?'Adds to the balance. Not counted as spending.':'Moves money between your accounts. Not counted as spending.'}</div>
   <button class="btn pri" id="mvS">${isIn?'Add money':'Move money'}</button>`,sh=>{
+    sh.querySelector('#mvX').onclick=closeSheet;
     setTimeout(()=>sh.querySelector('#mvA').focus(),150);
     let k=isIn?'in':'atm';
     ['#mvFrom','#mvTo','#mvCard'].forEach(id=>{const el=sh.querySelector(id);if(el)bindPick(el,id==='#mvCard'?'data-cd':'data-a')});
     const kk=sh.querySelector('#mvK');if(kk)bindPick(kk,'data-k',v=>{k=v;const c=v==='card';sh.querySelector('#mvToW').style.display=c?'none':'';sh.querySelector('#mvCardW').style.display=c?'':'none';sh.querySelector('#mvToL').textContent=c?'To card':'To'});
     sh.querySelector('#mvS').onclick=()=>{const amt=parseAmt(sh.querySelector('#mvA').value);if(!amt){toast('Enter an amount');return}
-      if(isIn){S.moves.push({id:uid(),ts:Date.now(),kind:'in',to:picked(sh.querySelector('#mvTo'),'data-a'),amt,note:sh.querySelector('#mvN').value.trim()})}
+      const ts=new Date(sh.querySelector('#mvTs').value).getTime()||Date.now();
+      if(isIn){S.moves.push({id:uid(),ts,kind:'in',to:picked(sh.querySelector('#mvTo'),'data-a'),amt,note:sh.querySelector('#mvN').value.trim()})}
       else{const from=picked(sh.querySelector('#mvFrom'),'data-a');
-        if(k==='card'){const cid=picked(sh.querySelector('#mvCard'),'data-cd');const st=loadCards();const c=st.list[cid];
-          if(c){c.topups=c.topups||[];c.topups.push({amt,ts:Date.now()});saveCards(st)}
-          S.moves.push({id:uid(),ts:Date.now(),kind:'card',from,to:null,amt,note:c?cardName(c):'Travel card'})}
+        if(k==='card'){const cid=picked(sh.querySelector('#mvCard'),'data-cd');const c=applyCardTopup(cid,amt,ts);
+          S.moves.push({id:uid(),ts,kind:'card',from,to:null,amt,note:c?cardName(c):'Travel card',cardId:cid,topupTs:ts})}
         else{const to=picked(sh.querySelector('#mvTo'),'data-a');if(to===from){toast('Pick two different accounts');return}
-          S.moves.push({id:uid(),ts:Date.now(),kind:k,from,to,amt})}}
+          S.moves.push({id:uid(),ts,kind:k,from,to,amt})}}
       save();closeSheet();render();toast('Saved ✓')}});
 }
 function moveEditSheet(m){
   const[w]=moveText(m,m.from?'out':'in');
-  openSheet(`<h3>${esc(w)}</h3><div class="small muted">${esc(dmy(m.ts))} · ${inr(Math.abs(m.amt))}</div>
-  <button class="btn danger" id="meD">Delete this entry</button><button class="btn" id="meC">Close</button>`,sh=>{
+  const isCard=m.kind==='card',isFix=m.kind==='fix',isIn=m.kind==='in';
+  const accBtns=(id,sel)=>`<div class="pick" id="${id}">${S.accounts.map(a=>`<button type="button" data-a="${a.id}" class="${a.id===sel?'on':''}">${a.type==='cash'?'<span class="ms" aria-hidden="true" style="color:var(--ok)">payments</span>':'<span class="ms" aria-hidden="true">account_balance</span>'} ${esc(accLabel(a))}</button>`).join('')}</div>`;
+  openSheet(`<div class="shhead"><h3>${esc(w)}</h3><button type="button" class="shx" id="meC" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button></div>
+  <div class="amt"><span>₹</span><input id="meA" inputmode="decimal" value="${esc(String(Math.abs(m.amt)))}" aria-label="Amount"></div>
+  ${isFix?`<div class="small muted" style="text-align:center;margin-bottom:8px">Adjustment direction: ${m.amt>=0?'Added (+)':'Subtracted (−)'}</div>`:''}
+  ${!isFix&&!isIn?`<div class="lab">From</div>${accBtns('meFrom',m.from)}`:''}
+  ${!isFix&&!isCard?`<div class="lab">To</div>${accBtns('meTo',m.to)}`:''}
+  ${!isCard&&!isFix?`<div class="lab">Note</div><input id="meN" value="${esc(m.note||'')}" placeholder="Optional note" style="margin-bottom:8px">`:''}
+  <input id="meTs" type="datetime-local" value="${dtLocal(m.ts)}" aria-label="Date and time">
+  <button class="btn pri" id="meS" style="margin-top:14px">Save changes</button>
+  <button class="btn danger" id="meD">Delete this entry</button>`,sh=>{
     sh.querySelector('#meC').onclick=closeSheet;
-    sh.querySelector('#meD').onclick=()=>{if(!confirm('Delete this entry?'))return;S.moves=S.moves.filter(x=>x.id!==m.id);save();closeSheet();render()}});
+    ['#meFrom','#meTo'].forEach(id=>{const el=sh.querySelector(id);if(el)bindPick(el,'data-a')});
+    sh.querySelector('#meS').onclick=()=>{
+      const rawAmt=parseAmt(sh.querySelector('#meA').value);if(!rawAmt){toast('Enter an amount');return}
+      const ts=new Date(sh.querySelector('#meTs').value).getTime()||m.ts;
+      const fromEl=sh.querySelector('#meFrom'),toEl=sh.querySelector('#meTo'),nEl=sh.querySelector('#meN');
+      const nextFrom=fromEl?picked(fromEl,'data-a'):m.from,nextTo=toEl?picked(toEl,'data-a'):m.to;
+      if(!isFix&&!isIn&&!isCard&&nextFrom===nextTo){toast('Pick two different accounts');return}
+      if(isCard){reverseCardTopup(m);const cid=m.cardId||(Object.keys(loadCards().list).find(k=>cardName(loadCards().list[k])===(m.note||'').replace(/ top-up$/i,'')));
+        if(cid){applyCardTopup(cid,rawAmt,ts);m.cardId=cid;m.topupTs=ts}}
+      m.amt=isFix?(m.amt<0?-rawAmt:rawAmt):rawAmt;m.ts=ts;m.from=nextFrom;m.to=nextTo;if(nEl)m.note=nEl.value.trim();
+      save();closeSheet();render();toast('Saved ✓')};
+    sh.querySelector('#meD').onclick=()=>{
+      const snap=Object.assign({},m),idx=S.moves.findIndex(x=>x.id===m.id);
+      const rev=reverseCardTopup(m);
+      S.moves=S.moves.filter(x=>x.id!==m.id);save();closeSheet();render();
+      toast(isCard?'Top-up deleted':'Entry deleted','Undo',()=>{
+        if(!S.moves.some(x=>x.id===snap.id)){S.moves.splice(Math.max(0,idx),0,snap);if(rev&&rev.cid&&rev.removed)applyCardTopup(rev.cid,rev.removed.amt,rev.removed.ts);save();render();toast('Restored ✓')}})};
+  });
 }
 
 /* ---------- travel card (NFC) ---------- */
@@ -1400,9 +1479,7 @@ function statementText(c){
   +'Opening '+inr(S2.opening)+' · Fares −'+inr(S2.fares)+' · Top-ups +'+inr(S2.tops)+' · Closing '+inr(S2.closing)+'\n\n'
   +S2.rows.map(r=>dmon(r.ts)+'  '+r.what+'  '+(r.amt<0?'−':'+')+n2(Math.abs(r.amt))+'  bal '+n2(r.bal)).join('\n');
 }
-function statementPdf(id){const c=loadCards().list[id];if(!c)return;const html=statementDoc(c);const fn=(cardName(c)+'-statement-'+(stMonth||ym(Date.now()))).replace(/\s+/g,'-');
-  if(APP&&APP.openFile){APP.openFile(fn+'.html',b64of(html),'text/html');toast('Opening – choose Print → Save as PDF');return}
-  const blob=new Blob([html],{type:'text/html'});const w=window.open(URL.createObjectURL(blob),'_blank');if(!w)deliver(fn+'.html',b64of(html),'text/html',blob)}
+function statementPdf(id){const c=loadCards().list[id];if(!c)return;const html=statementDoc(c);const fn=(cardName(c)+'-statement-'+(stMonth||ym(Date.now()))).replace(/\s+/g,'-');openPdfHtml(html,fn)}
 function statementShare(id){const c=loadCards().list[id];if(!c)return;const t=statementText(c);
   if(APP&&APP.shareFile){APP.shareFile((cardName(c)+'-statement.txt').replace(/\s+/g,'-'),b64of(t),'text/plain','');return}
   if(navigator.share)navigator.share({text:t}).catch(()=>{});else{try{navigator.clipboard.writeText(t);toast('Copied ✓')}catch(e){}}}
@@ -1462,13 +1539,9 @@ function topUpSheet(id){
     const ta=sh.querySelector('#tAcc');if(ta)bindPick(ta,'data-a');
     sh.querySelector('#tOk').onclick=()=>{
       const a=parseAmt(sh.querySelector('#tAmt').value);if(!a)return toast('Enter an amount');
-      const s=loadCards();const c=s.list[id];if(!c)return closeSheet();
-      c.topups=c.topups||[];const nowT=Date.now();c.topups.push({amt:a,ts:nowT});
-      if(c.manual&&c.balance!=null){c.snaps=c.snaps||[];addSnap(c.snaps,nowT,Math.round((c.balance+a)*100)/100,-1);c.balance=Math.round((c.balance+a)*100)/100;c.readAt=nowT}
-      // the stored balance stays as last READ; the top-up is only used to explain the next change
-      saveCards(s);
+      const nowT=Date.now();const c=applyCardTopup(id,a,nowT);if(!c)return closeSheet();
       const from=ta?picked(ta,'data-a'):'';
-      if(from){S.moves.push({id:uid(),ts:Date.now(),kind:'card',from,to:null,amt:a,note:cardName(c)});save()}
+      if(from){S.moves.push({id:uid(),ts:nowT,kind:'card',from,to:null,amt:a,note:cardName(c),cardId:id,topupTs:nowT});save()}
       closeSheet();render();toast('Top-up of '+inr(a)+' recorded'+(from?' · bank updated':'')+(c.manual?'':' – tap the card to refresh'))}});
 }
 /* a card with no NFC: you type the balance, Kharcha works out the trips from how it drops */
@@ -1509,8 +1582,8 @@ function renameSheet(id){
   <button class="btn pri" id="cOk">Save</button>${c.trace?'<button class="btn" id="cRaw">Show what the card sent</button>':''}<button class="btn danger" id="cDel">Remove this card</button>`,sh=>{
     const rw=sh.querySelector('#cRaw');if(rw)rw.onclick=()=>{closeSheet();setTimeout(()=>rawSheet(id),200)};
     sh.querySelector('#cOk').onclick=()=>{const s=loadCards();s.list[id].name=sh.querySelector('#cN').value.trim();saveCards(s);closeSheet();render()};
-    sh.querySelector('#cDel').onclick=()=>{if(!confirm('Remove this card from Kharcha? Your expenses stay.'))return;
-      const s=loadCards();delete s.list[id];saveCards(s);selCard=null;closeSheet();render();toast('Card removed')}});
+    sh.querySelector('#cDel').onclick=()=>confirmSheet('Remove card?','Remove '+cardName(c)+' from Kharcha? Your logged expenses stay.','Remove',()=>{
+      const s=loadCards();delete s.list[id];saveCards(s);selCard=null;render();toast('Card removed')},{danger:true})});
 }
 function importJourneys(id){
   const s=loadCards();const c=s.list[id];if(!c||!c.journeys)return;
@@ -1661,7 +1734,7 @@ function topupSheet(){
     sh.querySelectorAll('.tcard').forEach(b=>b.onclick=()=>{pick=b.dataset.c;paint()});
     sh.querySelectorAll('.tchips button').forEach(b=>b.onclick=()=>{amt=+b.dataset.a;sh.querySelector('#tuA').value=amt;paint()});
     sh.querySelector('#tuA').oninput=e=>{amt=parseAmt(e.target.value)||0;paint()};
-    const f=sh.querySelector('#tuF');if(f)f.onclick=e=>{e.preventDefault();if(confirm('Forget the saved SBI login?')){APP.sbiForget();closeSheet();toast('SBI login removed')}};
+    const f=sh.querySelector('#tuF');if(f)f.onclick=e=>{e.preventDefault();confirmSheet('Forget SBI login?','You will need to log in on SBI again on your next top-up.','Forget',()=>{APP.sbiForget();toast('SBI login removed')},{danger:true})};
     sh.querySelector('#tuGo').onclick=()=>{
       const c=cards.find(x=>x.id===pick);
       if(!c)return toast('Pick a card');
@@ -1757,15 +1830,12 @@ function exportPdf(list,fname){
   +list.map(e=>'<tr><td>'+esc(dmy(e.ts))+'</td><td>'+esc(e.payee||'—')+(e.note?' <span style="color:#777">('+esc(e.note)+')</span>':'')+'</td><td>'+esc(cat(e.cat).name)+'</td><td>'+esc(e.mode)+'</td><td class="r">'+inr(e.amt)+'</td></tr>').join('')
   +'<tr><td colspan="4"><b>Total</b></td><td class="r"><b>'+inr(tot)+'</b></td></tr></table>'
   +'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print()},500)}</scr'+'ipt></body></html>';
-  if(APP&&APP.openFile){APP.openFile(fname+'.html',b64of(html),'text/html');toast('Opening – choose Print → Save as PDF');return}
-  const blob=new Blob([html],{type:'text/html'});
-  const w=window.open(URL.createObjectURL(blob),'_blank');
-  if(!w)deliver(fname+'.html',b64of(html),'text/html',blob);else toast('Choose Print → Save as PDF');
+  openPdfHtml(html,fname);
 }
 
 /* ---------- backup ---------- */
 function backupTo(where){
-  try{const txt=JSON.stringify({...S,backupAt:Date.now(),app:VERSION});
+  try{const txt=JSON.stringify({...S,cards:loadCards(),backupAt:Date.now(),app:VERSION});
     const name='Kharcha-backup-'+new Date().toISOString().slice(0,10)+'.json';
     if(APP&&where==='pool'&&APP.shareFile)APP.shareFile(name,b64of(txt),'application/json',POOLDRIVE);
     else if(APP&&where==='share'&&APP.shareFile)APP.shareFile(name,b64of(txt),'application/json','');
@@ -1780,11 +1850,41 @@ async function restore(file){
       const z=await JSZip.loadAsync(file);data=JSON.parse(await z.file('kharcha.json').async('string'))}
     else data=JSON.parse(await file.text());
     if(!Array.isArray(data.expenses))throw 0;
-    if(!confirm('Restore '+data.expenses.length+' expenses? This replaces what is on this phone.'))return;
-    S={v:2,expenses:data.expenses.filter(e=>e&&e.status!=='pending').map(e=>{const{att,...r}=e;return r}),
-       cats:(data.cats&&data.cats.length?data.cats:DEF_CATS).map(c=>({id:c.id,name:c.name,emoji:c.emoji||EMO[c.id]||'🏷️'})),
-       rules:data.rules||{},seen:data.seen||{},lastBackup:data.lastBackup,theme:S.theme};
-    save();render();toast('Restored ✓');
+    const exClean=data.expenses.filter(e=>e&&e.status!=='pending').map(e=>{const{att,...r}=e;return r});
+    const nAcc=Array.isArray(data.accounts)?data.accounts.length:0;
+    const nMov=Array.isArray(data.moves)?data.moves.length:0;
+    const nBud=data.budgets?Object.keys(data.budgets).length:0;
+    const nCard=data.cards&&data.cards.list?Object.keys(data.cards.list).length:0;
+    const summary=[exClean.length+' expenses',nAcc?nAcc+' accounts':'',nMov?nMov+' transfers':'',nBud?nBud+' budgets':'',nCard?nCard+' cards':''].filter(Boolean).join(' · ');
+    const apply=(mode)=>{
+      const catsIn=(data.cats&&data.cats.length?data.cats:DEF_CATS).map(c=>({id:c.id,name:c.name,emoji:c.emoji||EMO[c.id]||'🏷️'}));
+      if(mode==='replace'){
+        S={v:2,expenses:exClean,cats:catsIn,rules:data.rules||{},seen:data.seen||{},
+          names:data.names||{},fixed:data.fixed||{home:true},budgets:data.budgets||{},
+          accounts:Array.isArray(data.accounts)?data.accounts:[],moves:Array.isArray(data.moves)?data.moves:[],
+          lowSent:data.lowSent||{},lastBackup:data.lastBackup,theme:data.theme||S.theme,themeV:2};
+        if(data.cards&&data.cards.list)saveCards(data.cards);
+      }else{
+        const byId=(a,b)=>{const m={};a.forEach(x=>{if(x&&x.id)m[x.id]=x});b.forEach(x=>{if(x&&x.id)m[x.id]=x});return Object.values(m)};
+        S.expenses=byId(S.expenses,exClean);
+        S.cats=byId(S.cats,catsIn);
+        S.accounts=byId(S.accounts,Array.isArray(data.accounts)?data.accounts:[]);
+        S.moves=byId(S.moves,Array.isArray(data.moves)?data.moves:[]);
+        S.rules=Object.assign({},S.rules,data.rules||{});
+        S.seen=Object.assign({},S.seen,data.seen||{});
+        S.names=Object.assign({},S.names,data.names||{});
+        S.fixed=Object.assign({},S.fixed,data.fixed||{});
+        S.budgets=Object.assign({},S.budgets,data.budgets||{});
+        if(data.cards&&data.cards.list){const curC=loadCards();Object.entries(data.cards.list).forEach(([k,v])=>{curC.list[k]=newer(curC.list[k],v)});saveCards(curC)}
+      }
+      save();closeSheet();render();toast(mode==='merge'?'Merged ✓':'Restored ✓')};
+    openSheet(`<div class="shhead"><h3>Restore backup</h3><button type="button" class="shx" id="rsX" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button></div>
+    <div class="small muted" style="line-height:1.5">Found: <b>${esc(summary)}</b>. Choose whether to merge with what's here or replace everything.</div>
+    <button type="button" class="btn pri" id="rsMerge" style="margin-top:14px">Merge with current data</button>
+    <button type="button" class="btn danger" id="rsRep">Replace everything</button>`,sh=>{
+      sh.querySelector('#rsX').onclick=closeSheet;
+      sh.querySelector('#rsMerge').onclick=()=>apply('merge');
+      sh.querySelector('#rsRep').onclick=()=>apply('replace')});
   }catch(e){toast('Not a valid Kharcha backup')}
 }
 
@@ -1834,7 +1934,9 @@ function vMore(){
   $('#expB').onclick=()=>{tab='export';render();scrollTo(0,0)};
   $('#nmB').onclick=()=>nameSheet();
   $('#thB').onclick=themeSheet;
-  $('#wipe').onclick=()=>{if(confirm('Erase ALL expenses? Take a backup first!')&&confirm('Really erase everything?')){localStorage.removeItem(LS);S=load();save();render();toast('Erased')}};
+  $('#wipe').onclick=()=>confirmSheet('Erase all data?','This clears expenses, accounts, transfers, budgets, travel cards, and disconnects Drive sync on this device so erased data won’t come back. Take a backup first.','Erase everything',()=>{
+    localStorage.removeItem(LS);localStorage.removeItem(CARDK);localStorage.removeItem('kharcha.card');localStorage.removeItem(SYNCK);localStorage.removeItem(SYNCB);
+    selCard=null;MV.acc=null;S=load();save();render();toast('All data erased')},{danger:true});
 }
 function themeSheet(){
   openSheet(`<h3>Theme</h3>${segHtml('thS',['System','Light','Dark'],{system:'System',light:'Light',dark:'Dark'}[S.theme])}
@@ -1848,9 +1950,9 @@ function catSheet(){
   <div class="row" style="margin-top:12px"><input id="nEmoji" placeholder="🙂" style="width:70px;flex:none;text-align:center" maxlength="4" aria-label="Emoji"><input id="nName" placeholder="New category"></div>
   <button class="btn" id="nAdd">Add category</button><button class="btn pri" id="cDone">Done</button>`,sh=>{
     sh.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const c=cat(b.dataset.del);const n=S.expenses.filter(e=>e.cat===c.id).length;
-      if(!confirm('Remove “'+c.name+'”?'+(n?' '+n+' expenses move to Other.':'')))return;
-      S.expenses.forEach(e=>{if(e.cat===c.id)e.cat='other'});S.cats=S.cats.filter(x=>x.id!==c.id);
-      Object.keys(S.rules).forEach(k=>{if(S.rules[k]===c.id)delete S.rules[k]});save();catSheet()});
+      confirmSheet('Remove category?','Remove “'+c.name+'”?'+(n?' '+n+' expenses will move to Other.':''),'Remove',()=>{
+        S.expenses.forEach(e=>{if(e.cat===c.id)e.cat='other'});S.cats=S.cats.filter(x=>x.id!==c.id);
+        Object.keys(S.rules).forEach(k=>{if(S.rules[k]===c.id)delete S.rules[k]});save();catSheet()},{danger:true,onCancel:catSheet})});
     sh.querySelector('#nAdd').onclick=()=>{const nm=sh.querySelector('#nName').value.trim();if(!nm)return toast('Type a name');
       S.cats.splice(S.cats.length-1,0,{id:'c'+uid(),name:nm,emoji:sh.querySelector('#nEmoji').value.trim()||'🏷️'});save();catSheet();toast('Added')};
     sh.querySelector('#cDone').onclick=()=>{closeSheet();render()}});
@@ -1976,7 +2078,7 @@ function syncSheet(){
       q('#syNow').onclick=async()=>{closeSheet();await syncNow(true)};
       q('#syKey').onclick=async()=>{const k=btoa(JSON.stringify({u:cf.authUrl,r:cf.rt,e:cf.email||''}));
         try{await navigator.clipboard.writeText(k);toast('Sync key copied')}catch(e){q('#syKey').insertAdjacentHTML('afterend','<textarea readonly rows="3" style="width:100%">'+k+'</textarea>');q('textarea').select()}};
-      q('#syOff').onclick=()=>{if(!confirm('Stop syncing on this device? Your data here stays as it is.'))return;localStorage.removeItem(SYNCK);localStorage.removeItem(SYNCB);closeSheet();render()};
+      q('#syOff').onclick=()=>confirmSheet('Turn off sync?','Stop syncing on this device? Your data here stays as it is.','Turn off',()=>{localStorage.removeItem(SYNCK);localStorage.removeItem(SYNCB);render();toast('Sync turned off')},{danger:true});
     }else{
       sh.querySelectorAll('[data-pa]').forEach(b=>b.onclick=()=>{const a=usable.find(x=>x.email===b.dataset.pa);start({authUrl:pa.url,rt:a.rt,email:a.email})});
       q('#syJoin').onclick=()=>{try{const j=JSON.parse(atob(q('#syIn').value.trim()));if(!j.u||!j.r)throw 0;start({authUrl:j.u,rt:j.r,email:j.e})}catch(e){toast('That is not a valid sync key')}}}})}
