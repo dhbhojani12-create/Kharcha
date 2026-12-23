@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="kh_teal">#1E5EFF</color>
+    <color name="kh_teal">#005454</color>
     <color name="w_bg">#FFFFFF</color>
-    <color name="w_ink">#0F1B33</color>
-    <color name="w_mut">#5B6B85</color>
-    <color name="w_soft">#EEF3FB</color>
-    <color name="w_bal">#1E5EFF</color>
-    <color name="w_btn">#1E5EFF</color>
+    <color name="w_ink">#181C1C</color>
+    <color name="w_mut">#495454</color>
+    <color name="w_soft">#EDF2F2</color>
+    <color name="w_bal">#005454</color>
+    <color name="w_btn">#005454</color>
     <color name="w_on_btn">#FFFFFF</color>
-    <color name="w_t1a">#1E5EFF</color>
-    <color name="w_t1b">#3B7BFF</color>
-    <color name="w_t2a">#0B3BB8</color>
-    <color name="w_t2b">#1E4FD9</color>
+    <color name="w_t1a">#005454</color>
+    <color name="w_t1b">#0D6E6E</color>
+    <color name="w_t2a">#003737</color>
+    <color name="w_t2b">#005454</color>
     <color name="w_tile_ink">#FFFFFF</color>
     <color name="w_tile_mut">#D9FFFFFF</color>
-    <color name="w_low_bg">#FDECEA</color>
-    <color name="w_low">#B42318</color>
-    <color name="w_mic_bg">#E3ECFF</color>
-    <color name="w_sep">#DFE6F2</color>
+    <color name="w_low_bg">#FFDAD6</color>
+    <color name="w_low">#BA1A1A</color>
+    <color name="w_mic_bg">#E6F2F2</color>
+    <color name="w_sep">#D3DCDC</color>
 </resources>
