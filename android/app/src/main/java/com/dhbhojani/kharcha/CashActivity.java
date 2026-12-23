@@ -152,8 +152,8 @@ public class CashActivity extends Activity {
         mic.setGravity(Gravity.CENTER);
         android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
         ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        ring.setColor(0xFF0F766E);
-        ring.setStroke(Popup.dp(this, 10), Popup.dark ? 0xFF1F3A35 : 0xFFD7F0EB);
+        ring.setColor(Popup.dark ? 0xFF0D6E6E : 0xFF005454);
+        ring.setStroke(Popup.dp(this, 10), Popup.dark ? 0xFF0F2E2E : 0xFFE6F2F2);
         mic.setBackground(ring);
         int sz = Popup.dp(this, 96);
         card.addView(mic, new LinearLayout.LayoutParams(sz, sz));

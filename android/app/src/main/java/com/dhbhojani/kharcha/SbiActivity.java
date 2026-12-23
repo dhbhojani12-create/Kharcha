@@ -134,7 +134,7 @@ public class SbiActivity extends Activity {
         label = in.getStringExtra("label");
 
         web = new WebView(this);
-        copyB = btn("Copy for Claude (0)", "#5EEAB4", "#0E1513");
+        copyB = btn("Copy for Claude (0)", "#84D4D3", "#003737");
         if (amt > 0) buildTopup(); else buildCapture();
 
         WebSettings s = web.getSettings();
@@ -189,8 +189,8 @@ public class SbiActivity extends Activity {
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout bar = new LinearLayout(this);
         bar.setPadding(dp(12), dp(10), dp(12), dp(14));
-        bar.setBackgroundColor(Color.parseColor("#0E1513"));
-        Button close = btn("Close", "#1E2A26", "#FFFFFF");
+        bar.setBackgroundColor(Color.parseColor("#005454"));
+        Button close = btn("Close", "#0D6E6E", "#FFFFFF");
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1);
         lp.setMargins(0, 0, dp(8), 0);
         bar.addView(copyB, lp);
@@ -213,23 +213,23 @@ public class SbiActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#F3F5F2"));
+        root.setBackgroundColor(Color.parseColor("#F4F7F7"));
 
         // header
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.VERTICAL);
-        head.setBackgroundColor(Color.parseColor("#0E1513"));
+        head.setBackgroundColor(Color.parseColor("#005454"));
         head.setPadding(dp(18), dp(16), dp(18), dp(16));
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout tcol = new LinearLayout(this);
         tcol.setOrientation(LinearLayout.VERTICAL);
-        TextView cardV = text((label != null && !label.isEmpty() ? label : "Card") + (last4 != null && !last4.isEmpty() ? " · ···· " + last4 : ""), 13, "#A9B8B2", true);
+        TextView cardV = text((label != null && !label.isEmpty() ? label : "Card") + (last4 != null && !last4.isEmpty() ? " · ···· " + last4 : ""), 13, "#B8D6D6", true);
         TextView amtV = text("₹" + fmt(amt) + " top-up", 28, "#FFFFFF", true);
         tcol.addView(cardV);
         tcol.addView(amtV);
         row.addView(tcol, new LinearLayout.LayoutParams(0, -2, 1));
-        Button cancel = btn("Cancel", "#1E2A26", "#A9B8B2");
+        Button cancel = btn("Cancel", "#0D6E6E", "#FFFFFF");
         cancel.setTextSize(13);
         cancel.setOnClickListener(v -> finish());
         row.addView(cancel, new LinearLayout.LayoutParams(dp(88), dp(40)));
@@ -251,7 +251,7 @@ public class SbiActivity extends Activity {
         stage.addView(web, new FrameLayout.LayoutParams(-1, -1));
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
-        sv.setBackgroundColor(Color.parseColor("#F3F5F2"));
+        sv.setBackgroundColor(Color.parseColor("#F4F7F7"));
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(20), dp(22), dp(20), dp(16));
@@ -259,9 +259,9 @@ public class SbiActivity extends Activity {
         stage.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         root.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        titleV = text("", 19, "#0E1513", true);
+        titleV = text("", 19, "#181C1C", true);
         panel.addView(titleV);
-        subV = text("", 13.5f, "#5B6461", false);
+        subV = text("", 13.5f, "#495454", false);
         panel.addView(subV, mtop(4));
 
         spin = new ProgressBar(this);
@@ -290,7 +290,7 @@ public class SbiActivity extends Activity {
         capImg.setAdjustViewBounds(true);
         capImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
         capRow.addView(capImg, new LinearLayout.LayoutParams(0, dp(72), 1));
-        Button again = btn("↻", "#F6F8F7", "#0E1513");
+        Button again = btn("↻", "#EDF2F2", "#181C1C");
         again.setTextSize(20);
         again.setContentDescription("New captcha");
         again.setOnClickListener(v -> newCaptcha());
@@ -315,13 +315,13 @@ public class SbiActivity extends Activity {
         });
         panel.addView(codeE, mtop(12));
 
-        errV = text("", 13.5f, "#B42318", true);
+        errV = text("", 13.5f, "#BA1A1A", true);
         panel.addView(errV, mtop(10));
 
-        mainB = btn("Continue", "#0E1513", "#FFFFFF");
+        mainB = btn("Continue", "#005454", "#FFFFFF");
         mainB.setTextSize(16);
         panel.addView(mainB, sized(-1, 54, 14));
-        altB = btn("", "#FFFFFF", "#0E1513");
+        altB = btn("", "#FFFFFF", "#005454");
         panel.addView(altB, sized(-1, 48, 10));
 
         stepsBox = new LinearLayout(this);
@@ -332,16 +332,16 @@ public class SbiActivity extends Activity {
         for (int i = 0; i < 3; i++) {
             LinearLayout r = new LinearLayout(this);
             r.setPadding(0, dp(4), 0, dp(4));
-            stepMark[i] = text("", 14, "#0B6B47", true);
+            stepMark[i] = text("", 14, "#005454", true);
             r.addView(stepMark[i], new LinearLayout.LayoutParams(dp(26), -2));
-            r.addView(text(names[i], 13.5f, "#0E1513", false));
+            r.addView(text(names[i], 13.5f, "#181C1C", false));
             stepsBox.addView(r);
         }
         panel.addView(stepsBox, mtop(18));
 
         View gap = new View(this);
         panel.addView(gap, new LinearLayout.LayoutParams(-1, 0, 1));
-        pageB = text("Something stuck? Show the SBI page", 13, "#5B6461", false);
+        pageB = text("Something stuck? Show the SBI page", 13, "#495454", false);
         pageB.setGravity(Gravity.CENTER);
         pageB.setPadding(0, dp(14), 0, dp(6));
         pageB.setPaintFlags(pageB.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
@@ -350,7 +350,7 @@ public class SbiActivity extends Activity {
         panel.addView(pageB);
 
         // shown on top of the site when it is visible
-        Button backB = btn("Back to Kharcha view", "#0E1513", "#FFFFFF");
+        Button backB = btn("Back to Kharcha view", "#005454", "#FFFFFF");
         backB.setTag("back");
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, dp(44), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         bp.bottomMargin = dp(18);
@@ -372,7 +372,7 @@ public class SbiActivity extends Activity {
 
     void steps(int doneN, int active) {
         for (int i = 0; i < 3; i++) {
-            seg[i].setBackgroundColor(Color.parseColor(i < active || i < doneN ? "#5EEAB4" : "#2C3A35"));
+            seg[i].setBackgroundColor(Color.parseColor(i < active || i < doneN ? "#84D4D3" : "#0F4747"));
             stepMark[i].setText(i < doneN ? "✓" : i == active - 1 ? "…" : "");
         }
     }
@@ -729,11 +729,11 @@ public class SbiActivity extends Activity {
         e.setInputType(type);
         e.setSingleLine(true);
         e.setTextSize(17);
-        e.setTextColor(Color.parseColor("#0E1513"));
+        e.setTextColor(Color.parseColor("#181C1C"));
         e.setPadding(dp(16), 0, dp(16), 0);
         e.setMinHeight(dp(54));
         GradientDrawable d = round("#FFFFFF", 16);
-        d.setStroke(dp(2), Color.parseColor("#E2E6E3"));
+        d.setStroke(dp(2), Color.parseColor("#D3DCDC"));
         e.setBackground(d);
         return e;
     }

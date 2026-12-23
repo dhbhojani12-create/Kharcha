@@ -34,31 +34,31 @@ public class Popup {
     static void theme(Context c) {
         dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         if (dark) {
-            CARD = 0xFF131C2E; INK = 0xFFEEF2FA; MUT = 0xFF9AA7BF; FAINT = 0xFF7887A3;
-            SOFT = 0xFF1A2438; ACCENT = 0xFF5B8CFF; ONACCENT = 0xFF0B1220; REDBG = 0xFF3A1A1A; RED = 0xFFFF8B7E;
-            OKINK = 0xFF8FB0FF; FIELD = 0xFF1A2438; MARK = 0xFF1C2A48;
+            CARD = 0xFF181C1C; INK = 0xFFE0E3E2; MUT = 0xFFBEC9C8; FAINT = 0xFF889392;
+            SOFT = 0xFF222828; ACCENT = 0xFF84D4D3; ONACCENT = 0xFF003737; REDBG = 0xFF4A1412; RED = 0xFFFFB4AB;
+            OKINK = 0xFF84D4D3; FIELD = 0xFF222828; MARK = 0xFF005454;
         } else {
-            CARD = 0xFFFFFFFF; INK = 0xFF0F1B33; MUT = 0xFF5B6B85; FAINT = 0xFF8A97AD;
-            SOFT = 0xFFEEF3FB; ACCENT = 0xFF1E5EFF; ONACCENT = 0xFFFFFFFF; REDBG = 0xFFFDECEC; RED = 0xFFC62828;
-            OKINK = 0xFF1E5EFF; FIELD = 0xFFEEF3FB; MARK = 0xFF1E5EFF;
+            CARD = 0xFFFFFFFF; INK = 0xFF181C1C; MUT = 0xFF495454; FAINT = 0xFF6E7979;
+            SOFT = 0xFFEDF2F2; ACCENT = 0xFF005454; ONACCENT = 0xFFFFFFFF; REDBG = 0xFFFFDAD6; RED = 0xFFBA1A1A;
+            OKINK = 0xFF005454; FIELD = 0xFFEDF2F2; MARK = 0xFF005454;
         }
     }
 
     /** per-category tile background, light and dark */
     static int tileBg(String id) {
         switch (id) {
-            case "food":    return dark ? 0xFF3A2616 : 0xFFFFE8D6;
-            case "groc":    return dark ? 0xFF1C2E14 : 0xFFE3F5D8;
-            case "travel":  return dark ? 0xFF18283F : 0xFFDCEBFF;
-            case "shop":    return dark ? 0xFF3A1428 : 0xFFFDE2F0;
-            case "bills":   return dark ? 0xFF352A08 : 0xFFFFF4CC;
-            case "study":   return dark ? 0xFF241D45 : 0xFFE8E4FF;
-            case "health":  return dark ? 0xFF3A1715 : 0xFFFFE3E3;
-            case "fun":     return dark ? 0xFF1B2047 : 0xFFE6E9FF;
-            case "friends": return dark ? 0xFF14302A : 0xFFE0F2EF;
-            case "home":    return dark ? 0xFF2C241C : 0xFFEFE9E2;
-            case "gift":    return dark ? 0xFF3A1521 : 0xFFFFE1EA;
-            default:        return dark ? 0xFF232A2F : 0xFFECEEF0;
+            case "food":    return dark ? 0xFF33261B : 0xFFFCEEE1;
+            case "groc":    return dark ? 0xFF1D2E20 : 0xFFE4F4E5;
+            case "travel":  return dark ? 0xFF142E2E : 0xFFE0F0F0;
+            case "shop":    return dark ? 0xFF341F2B : 0xFFF8E6F0;
+            case "bills":   return dark ? 0xFF302A15 : 0xFFFAF3D6;
+            case "study":   return dark ? 0xFF232136 : 0xFFECEAF8;
+            case "health":  return dark ? 0xFF361D1D : 0xFFFBE6E5;
+            case "fun":     return dark ? 0xFF1D2733 : 0xFFE4EDF7;
+            case "friends": return dark ? 0xFF162F2B : 0xFFE2F2EF;
+            case "home":    return dark ? 0xFF2B2620 : 0xFFF1ECE6;
+            case "gift":    return dark ? 0xFF341E24 : 0xFFF9E5EB;
+            default:        return dark ? 0xFF232929 : 0xFFEDF2F2;
         }
     }
 
@@ -80,12 +80,15 @@ public class Popup {
         return g;
     }
 
-    static GradientDrawable topRounded(Context c, int fill, float r) {
+    static android.graphics.drawable.Drawable topRounded(Context c, int fill, float r) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(fill);
         float p = dp(c, r);
         g.setCornerRadii(new float[]{p, p, p, p, 0, 0, 0, 0});
-        return g;
+        g.setStroke(dp(c, 1), dark ? 0xFF323C3B : 0xFFD3DCDC);
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{g});
+        ld.setLayerInset(0, 0, 0, 0, -dp(c, 2));
+        return ld;
     }
 
     static TextView label(Context c, String s, float size, int color, boolean bold) {
