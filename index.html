@@ -618,11 +618,20 @@ const QUICK={food:[['🌅','Breakfast'],['☀️','Lunch'],['🍪','Snacks'],['�
 const quickBtns=(c,note)=>(QUICK[c]||[]).map(([i,w])=>`<button type="button" data-meal="${w}" class="${(note||'').trim().toLowerCase()===w.toLowerCase()?'on':''}">${i} ${w}</button>`).join('');
 function addSheet(e){
   const x=Object.assign({amt:'',cat:'',mode:'UPI',payee:'',note:'',ts:Date.now()},e||{});
+  const cards=(typeof cardList==='function'?cardList():[]);
+  const initCard=x.cardId&&cards.some(c=>c.id===x.cardId)?x.cardId:(!x.id&&cards.length?cards[0].id:'');
+  const cardNoteOf=cid=>{
+    const c=cid?cards.find(z=>z.id===cid):null;
+    if(!c)return "Card expenses aren't deducted from a bank account.";
+    if(c.manual&&c.balance!=null)return "Deducted from "+cardName(c)+"'s balance ("+inr(c.balance)+" now).";
+    return "Linked to "+cardName(c)+". NFC balance updates on your next card tap.";
+  };
   openSheet(`<div class="shhead"><h3>${x.id?'Edit expense':'Add expense'}</h3><button type="button" class="shx" id="fClose" aria-label="Close"><span class="ms" aria-hidden="true">close</span></button></div>
   <div class="amt"><span>₹</span><input id="fAmt" inputmode="decimal" placeholder="0" value="${x.amt||''}" aria-label="Amount"></div>
   <div class="small muted" style="text-align:center;font-weight:600">${esc(dayLabel(x.ts))} · ${esc(tm(x.ts))}</div>
   <div style="margin-top:14px">${segHtml('fMode',MODES,x.mode)}</div>
-  <div class="fnote" id="fCardNote" style="${x.mode==='Card'?'':'display:none'}"><span class="ms" aria-hidden="true">info</span><span>Card expenses aren't deducted from a bank account. Travel card fares can also be logged from the Cards tab.</span></div>
+  ${cards.length?`<div class="lab" id="fCardL" style="${x.mode==='Card'?'':'display:none'}">Paid from card</div><div class="pick" id="fCard" style="${x.mode==='Card'?'':'display:none'}">${cards.map(c=>`<button type="button" data-cd="${esc(c.id)}" class="${c.id===initCard?'on':''}"><span class="ms" aria-hidden="true">${/bus|chalo/i.test(cardName(c))?'directions_bus':'directions_subway'}</span><span>${esc(cardName(c))}${c.pan?` <span class="mono" style="font-size:11px;opacity:.8">··${esc(c.pan.slice(-4))}</span>`:''}${c.balance!=null?` · ${inr(c.balance)}`:''}</span></button>`).join('')}<button type="button" data-cd="" class="${!initCard?'on':''}"><span class="ms" aria-hidden="true">credit_card</span><span>Other card</span></button></div>`:''}
+  <div class="fnote" id="fCardNote" style="${x.mode==='Card'?'':'display:none'}"><span class="ms" aria-hidden="true">info</span><span id="fCardNoteT">${esc(cardNoteOf(initCard))}</span></div>
   ${S.accounts.length?`<div class="lab" id="fAccL" style="${x.mode==='Card'?'display:none':''}">Paid from</div><div class="pick" id="fAcc" style="${x.mode==='Card'?'display:none':''}">${S.accounts.map(a=>`<button type="button" data-a="${a.id}" class="${a.id===(x.acc&&accById(x.acc)?x.acc:accOf(x))?'on':''}"><span class="ms" aria-hidden="true" style="color:${a.type==='cash'?'var(--ok)':'inherit'}">${a.type==='cash'?'payments':'account_balance'}</span><span>${esc(a.type==='cash'?a.name||'Cash':a.name)}${a.type==='bank'&&a.last4?` <span class="mono" style="font-size:11px;opacity:.8">··${esc(a.last4)}</span>`:''}</span></button>`).join('')}</div>`:''}
   <div class="lab">Category</div>
   ${catGrid(x.cat,'fCats')}
@@ -641,10 +650,17 @@ function addSheet(e){
     meal.addEventListener('click',ev=>{const b=ev.target.closest('[data-meal]');if(!b)return;const n=sh.querySelector('#fNote');
       const on=n.value.trim().toLowerCase()!==b.dataset.meal.toLowerCase();n.value=on?b.dataset.meal:'';
       meal.querySelectorAll('button').forEach(z=>z.classList.toggle('on',on&&z===b))});
-    const fa=sh.querySelector('#fAcc'),fal=sh.querySelector('#fAccL'),fcn=sh.querySelector('#fCardNote');
-    bindPick(sh.querySelector('#fMode'),'data-m',m=>{const isC=m==='Card';if(fcn)fcn.style.display=isC?'':'none';if(fal)fal.style.display=isC?'none':'';if(!fa)return;fa.style.display=isC?'none':'';
+    const fa=sh.querySelector('#fAcc'),fal=sh.querySelector('#fAccL'),fc=sh.querySelector('#fCard'),fcl=sh.querySelector('#fCardL'),fcn=sh.querySelector('#fCardNote'),fcnt=sh.querySelector('#fCardNoteT');
+    const syncCardNote=()=>{if(fcnt)fcnt.textContent=cardNoteOf(fc?picked(fc,'data-cd'):'')};
+    if(fc)bindPick(fc,'data-cd',()=>{syncCardNote()});
+    bindPick(sh.querySelector('#fMode'),'data-m',m=>{const isC=m==='Card';
+      if(fcn)fcn.style.display=isC?'':'none';if(fcl)fcl.style.display=isC?'':'none';if(fc)fc.style.display=isC?'':'none';
+      if(fal)fal.style.display=isC?'none':'';if(fa)fa.style.display=isC?'none':'';
+      if(isC){if(fa)fa.querySelectorAll('button').forEach(b=>b.classList.remove('on'));
+        if(fc&&!fc.querySelector('button.on')){const def=fc.querySelector('[data-cd="'+initCard+'"]')||fc.querySelector('button');if(def)def.classList.add('on')}
+        syncCardNote();return}
+      if(!fa)return;
       const cur=accById(picked(fa,'data-a'));let want=null;
-      if(isC){fa.querySelectorAll('button').forEach(b=>b.classList.remove('on'));return}
       if(m==='Cash')want=cashAcc();else if((m==='UPI'||m==='Bank')&&(!cur||cur.type==='cash'))want=defBank();
       if(want){fa.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.a===want.id))}});
     if(fa)bindPick(fa,'data-a',id=>{const a=accById(id);const ms=sh.querySelector('#fMode');const m=picked(ms,'data-m');
@@ -658,13 +674,18 @@ function addSheet(e){
       const c=picked(cats,'data-c');if(!c){cats.classList.add('err');toast('Pick a category');return}
       const md=picked(sh.querySelector('#fMode'),'data-m')||'UPI';
       const tsVal=sh.querySelector('#fTs').value;const parsedTs=tsVal?new Date(tsVal).getTime():NaN;
+      const selCid=md==='Card'&&fc?picked(fc,'data-cd')||'':'';
+      if(x.id&&x.cardId&&x.cardDeducted>0)reverseCardSpend(x.cardId,x.cardDeducted,x.ts);
       const r={...x,amt,cat:c,acc:md==='Card'?undefined:(fa?picked(fa,'data-a')||undefined:x.acc),mode:md,payee:sh.querySelector('#fPayee').value.trim(),note:sh.querySelector('#fNote').value.trim(),ts:isFinite(parsedTs)?parsedTs:(x.ts||Date.now())};
+      if(selCid){r.cardId=selCid;const ded=applyCardSpend(selCid,amt,r.ts);if(ded>0)r.cardDeducted=ded;else delete r.cardDeducted}
+      else{delete r.cardId;delete r.cardDeducted}
       if(x.id){const i=S.expenses.findIndex(z=>z.id===x.id);if(i>=0)S.expenses[i]=r;else S.expenses.push(r)}else{r.id=uid();r.src=x.src||'manual';S.expenses.push(r)}
       learn(r.payee,c);save();closeSheet();render();toast('Saved ✓')};
     const d=sh.querySelector('#fDel');if(d)d.onclick=()=>{
       const snap=Object.assign({},x),idx=S.expenses.findIndex(z=>z.id===x.id);
+      if(snap.cardId&&snap.cardDeducted>0)reverseCardSpend(snap.cardId,snap.cardDeducted,snap.ts);
       S.expenses=S.expenses.filter(z=>z.id!==x.id);save();closeSheet();render();
-      toast('Deleted','Undo',()=>{if(!S.expenses.some(z=>z.id===snap.id)){S.expenses.splice(Math.max(0,idx),0,snap);save();render();toast('Restored ✓')}})};
+      toast('Deleted','Undo',()=>{if(!S.expenses.some(z=>z.id===snap.id)){S.expenses.splice(Math.max(0,idx),0,snap);if(snap.cardId&&snap.cardDeducted>0)applyCardSpend(snap.cardId,snap.cardDeducted,snap.ts);save();render();toast('Restored ✓')}})};
   });
 }
 
@@ -1086,7 +1107,7 @@ function accOf(e){
   if(e.acc&&accById(e.acc))return e.acc;
   if(isTrip(e)||e.mode==='Card')return null;
   const a=e.mode==='Cash'?cashAcc():defBank();return a?a.id:null}
-function accName(e){if(!S.accounts.length)return'';const a=accById(accOf(e));return a?(a.type==='cash'?'Cash':a.name):''}
+function accName(e){if(e.mode==='Card'&&e.cardId){const c=(loadCards().list||{})[e.cardId];if(c)return cardName(c)}if(!S.accounts.length)return'';const a=accById(accOf(e));return a?(a.type==='cash'?'Cash':a.name):''}
 function moveText(m,side){
   const f=accById(m.from),t=accById(m.to);
   if(m.kind==='fix')return['Balance corrected','to match your bank / wallet'];
@@ -1253,6 +1274,20 @@ function reverseCardTopup(m){
   const removed=idx>=0?c.topups.splice(idx,1)[0]:null;
   if(c.manual&&c.balance!=null&&removed){const nb=Math.round((c.balance-removed.amt)*100)/100;c.balance=nb;if(Array.isArray(c.snaps))c.snaps=c.snaps.filter(sn=>!(sn.ts===removed.ts&&sn.seq===-1));saveCards(st);return{cid,removed,manual:true}}
   saveCards(st);return{cid,removed,manual:false};
+}
+function applyCardSpend(cid,amt,ts){
+  const st=loadCards(),c=st.list[cid];if(!c||!c.manual||c.balance==null||!(amt>0))return 0;
+  const nb=Math.round((c.balance-amt)*100)/100;
+  c.snaps=c.snaps||[];addSnap(c.snaps,ts,nb,-1);
+  c.balance=nb;c.readAt=Math.max(c.readAt||0,ts);
+  saveCards(st);return amt;
+}
+function reverseCardSpend(cid,amt,ts){
+  const st=loadCards(),c=st.list[cid];if(!c||!c.manual||c.balance==null||!(amt>0))return false;
+  const nb=Math.round((c.balance+amt)*100)/100;
+  c.balance=nb;
+  if(Array.isArray(c.snaps)&&ts){const i=c.snaps.findIndex(sn=>sn.ts===ts&&sn.seq===-1);if(i>=0)c.snaps.splice(i,1)}
+  saveCards(st);return true;
 }
 function moveSheet(kind,toId){
   if(!S.accounts.length){toast('Add an account first');return accSheet()}
