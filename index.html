@@ -829,7 +829,7 @@ function vHome(){
     </div>
     <div><div class="pace"><i style="width:${Math.min(tot/ref*100,100).toFixed(1)}%"></i>${prevT?`<u style="left:${Math.min(prevT/ref*100,99.5).toFixed(1)}%"></u>`:''}</div>
     ${prevT?`<div class="pl" style="margin-top:5px"><span>Line marks ${MN[(mm+10)%12]} pace</span><span class="mono">${inr(Math.round(prevT))}</span></div>`:''}</div>
-    <div class="hstat"><div><span>Today</span><b>${inr(Math.round(sum(today)))}</b></div><div><span>Avg / day</span><b>${inr(Math.round(perDay))}</b></div>${dnow<dim&&mon.length?`<div><span>Month-end</span><b>~${inr(Math.round(proj/10)*10)}</b></div>`:'<div><span>Entries</span><b>'+mon.length+'</b></div>'}</div>
+    <div class="hstat"><div><span>Today</span><b>${inr(Math.round(sum(today)))}</b></div><div><span>Avg / day</span><b>${inr(Math.round(perDay))}</b></div>${dnow<dim&&mon.length?`<div><span>Month-end</span><b>~${inr(Math.max(Math.round(tot),Math.round(proj/10)*10))}</b></div>`:'<div><span>Entries</span><b>'+mon.length+'</b></div>'}</div>
   </div>
   ${cs.length?`<div class="hchips">${cs.slice(0,8).map(([c,a])=>{const ic=ICONS[c]||ICONS.other;const dk=darkOn();return`<button data-hc="${c}"><div class="ctop"><span class="cico" style="background:${dk?ic[3]:ic[1]};color:${dk?ic[4]:ic[2]}">${catGlyph(c,13)}</span><span class="cnm">${esc(cat(c).name)}</span></div><b>${inr(Math.round(a))}</b>${S.budgets[c]?`<span class="bd ${budState(a,S.budgets[c])==='hot'?'hot':''}">of ${inr(S.budgets[c])}</span>`:''}</button>`}).join('')}</div>`:''}
   <div class="quick3"><button class="a" id="qCash"><span class="ms" aria-hidden="true">add</span>Cash</button>${canVoice?'<button id="qVoice"><span class="ms" aria-hidden="true">mic</span>Speak</button>':''}<button id="qUpi"><span class="ms" aria-hidden="true">qr_code_2</span>+ UPI</button></div>
@@ -926,12 +926,13 @@ function paceHtml(ex,prev,pb,isCur,now,a,b){
   let cap='';
   if(hasPrev&&n>=1){const at=cL[Math.min(n,pdim)-1],d=t-at;
     cap=Math.abs(d)<1?'Right on the pace of '+prevWord('month')+' so far':d>0?`<b>${inr(Math.round(d))} more</b> than by this day ${prevWord('month')}`:`<b>${inr(Math.round(-d))} less</b> than by this day ${prevWord('month')}`}
-  else cap='No data from last month to compare yet';
+  else cap='No data from '+prevWord('month')+' to compare yet';
+  const curLbl=isCur?'This month':MN[new Date(a).getMonth()]+' '+new Date(a).getFullYear();
   return`<div class="card"><h4>Pace vs ${prevWord('month')}</h4><div class="small muted" style="margin-bottom:2px">${cap}${!RP.cat&&ex.some(isFixed)?' · fixed spending left out':''}</div>
-  <svg class="pchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Running total this month compared with last month">
+  <svg class="pchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Running total for ${esc(curLbl)} compared with ${prevWord('month')}">
     <line class="gridl" x1="${L}" y1="${T}" x2="${W-R}" y2="${T}"/><line class="gridl" x1="${L}" y1="${(T+ph*.5).toFixed(1)}" x2="${W-R}" y2="${(T+ph*.5).toFixed(1)}"/><line class="basel" x1="${L}" y1="${T+ph}" x2="${W-R}" y2="${T+ph}"/>
     ${hasPrev?`<polyline class="ll" points="${pts(cL,pdim)}"/>`:''}<polyline class="lt" points="${pts(cT,dim)}"/><circle class="dot" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.6"/></svg>
-  <div class="pleg"><span><i></i>This month ${inr(Math.round(t))}</span>${hasPrev?`<span><i class="d"></i>${prevWord('month').replace(/^./,x=>x.toUpperCase())} ${inr(Math.round(l))}</span>`:''}</div>
+  <div class="pleg"><span><i></i>${esc(curLbl)} ${inr(Math.round(t))}</span>${hasPrev?`<span><i class="d"></i>${prevWord('month').replace(/^./,x=>x.toUpperCase())} ${inr(Math.round(l))}</span>`:''}</div>
   <div style="margin-top:12px" class="small muted">Day by day</div>
   <svg class="pchart" viewBox="0 0 ${W} 56" role="img" aria-label="Spent each day"><line class="basel" x1="${L}" y1="40" x2="${W-R}" y2="40"/>${bars}${ticks}</svg></div>`}
 
@@ -941,10 +942,10 @@ function catSettingsHtml(id,spent,a,b){
     <div class="srow"><span class="s"><b style="font-weight:600">Fixed expense</b><div class="small muted">Rent, EMI, fees. Left out of the per-day and month-end figures.</div></span><button class="${f?'on-pill':'off-pill'}" id="cFix">${f?'FIXED':'EVERYDAY'}</button></div>
     <div class="srow"><span class="s"><b style="font-weight:600">Monthly budget</b><div class="small muted">${bud?(show?inr(Math.round(spent))+' of '+inr(bud)+(spent>bud?' · '+inr(Math.round(spent-bud))+' over':' · '+inr(Math.round(bud-spent))+' left'):'Limit '+inr(bud)+' a month'):'No limit set'}</div></span><button class="mbtn" id="cBud" style="height:34px">${bud?'Change':'Set'}</button></div>
     ${show?`<div class="bud ${budState(spent,bud)}"><i style="width:${Math.min(spent/bud*100,100).toFixed(1)}%"></i></div>`:''}</div>`}
-function budgetsHtml(bc){
+function budgetsHtml(bc,lbl){
   const ids=Object.keys(S.budgets).filter(id=>S.cats.some(c=>c.id===id));
   if(!ids.length)return`<div class="card"><h4>Budgets</h4><div class="small muted">Set a monthly limit for any category: open it from the list below and tap Set under Monthly budget.</div></div>`;
-  return`<div class="card"><h4>Budgets <span class="small muted" style="font-weight:400">· this month</span></h4>${ids.map(id=>{const bud=S.budgets[id],sp=bc[id]||0,st=budState(sp,bud),c=cat(id),ic=ICONS[id]||ICONS.other,dk=darkOn();
+  return`<div class="card"><h4>Budgets <span class="small muted" style="font-weight:400">· ${esc(lbl||'this month')}</span></h4>${ids.map(id=>{const bud=S.budgets[id],sp=bc[id]||0,st=budState(sp,bud),c=cat(id),ic=ICONS[id]||ICONS.other,dk=darkOn();
     return`<button class="crow" data-bud="${id}"><div class="l"><span class="clbl"><span class="cico" style="width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:${dk?ic[3]:ic[1]};color:${dk?ic[4]:ic[2]}">${catGlyph(id,15)}</span>${esc(c.name)}</span><span>${inr(Math.round(sp))} <span class="small muted">of ${inr(bud)}</span>${st==='hot'?`<span class="chg up">${inr(Math.round(sp-bud))} over</span>`:''}</span></div><div class="bud ${st}"><i style="width:${Math.min(sp/bud*100,100).toFixed(1)}%"></i></div></button>`}).join('')}</div>`}
 
 /** Accounts: what each account did in the period, plus its balance now */
@@ -1010,7 +1011,7 @@ function vReports(){
   const tot=sum(ex),ptot=sum(prev),ch=pct(tot,ptot);
   const fxs=RP.cat?0:sum(ex.filter(isFixed));
   const days=Math.max(1,Math.ceil(((isCur?now:b)-a)/864e5)),perDay=(tot-fxs)/days;
-  const fullDays=Math.round((b-a)/864e5),proj=isCur?perDay*fullDays+fxs:null;
+  const fullDays=Math.round((b-a)/864e5),proj=isCur&&days<fullDays?perDay*fullDays+fxs:null;
   const c0=RP.cat?cat(RP.cat):null;
   // trend: last 6 periods (a year shows its 12 months)
   let tr=[];
@@ -1025,7 +1026,7 @@ function vReports(){
   const pw=Object.entries(paid).sort((x,y)=>y[1]-x[1]);const PC=['#005454','#D97706','#16A34A','#7C3AED','#DB2777','#0284C7'];
   // weekday (average per weekday in the period); fixed spending like rent is left out so it doesn't swamp the days
   const exE=RP.cat?ex:ex.filter(e=>!isFixed(e));
-  const wd=Array(7).fill(0),wn=Array(7).fill(0);for(let t=a;t<Math.min(b,now+1);t+=864e5)wn[new Date(t).getDay()]++;
+  const wd=Array(7).fill(0),wn=Array(7).fill(0);for(let d=new Date(a),end=Math.min(b,now+1);d.getTime()<end;d.setDate(d.getDate()+1))wn[d.getDay()]++;
   exE.forEach(e=>wd[new Date(e.ts).getDay()]+=e.amt);const wavg=wd.map((v,i)=>wn[i]?v/wn[i]:0);const order=[1,2,3,4,5,6,0];const wmx=Math.max(...wavg,1);const wtop=wavg.indexOf(Math.max(...wavg));
   // places
   const pl={};ex.forEach(e=>{const k=payKey(e);pl[k]=pl[k]||{a:0,n:0};pl[k].a+=e.amt;pl[k].n++});const ps=Object.entries(pl).sort((x,y)=>y[1].a-x[1].a).slice(0,RP.cat?8:5);
@@ -1037,11 +1038,11 @@ function vReports(){
       ins.push([best.d>0?mkI('trending_up','#FEF3C7','#B45309','#33280B','#FCD34D'):mkI('trending_down','#DCFCE7','#15803D','#0D2D1F','#6EE7B7'),`<b>${esc(cat(best.c).name)} is ${best.d>0?'up':'down'} ${Math.abs(best.p)}%</b> vs ${prevWord(RP.p)} — ${inr(Math.round(bc[best.c]||0))}${top&&best.d>0?', mostly '+esc(top[0]):''}`])}}
   const dayT={};exE.forEach(e=>{const k=sod(e.ts);dayT[k]=(dayT[k]||0)+e.amt});const bd=Object.entries(dayT).sort((x,y)=>y[1]-x[1])[0];
   if(bd&&exE.length>3){const big=exE.filter(e=>sod(e.ts)===+bd[0]).sort((x,y)=>y.amt-x.amt)[0];ins.push([mkI('calendar_today','#E6F2F2','#005454','#0B2B2B','#84D4D3'),`Biggest day: <b>${esc(dayLabel(+bd[0]))}, ${inr(Math.round(bd[1]))}</b>${big?' ('+esc(nameOf(big).n)+')':''}`])}
-  const trips=ex.filter(isTrip);if(trips.length&&!RP.cat||RP.cat==='travel'&&trips.length){const fares=trips.filter(e=>!/not itemised|since last tap/i.test(e.note||'')).length;const ta=sum(trips);
-    ins.push([mkI('directions_subway','#E0F2FE','#0284C7','#0E263D','#7DD3FC'),`Metro card <b>${inr(Math.round(ta))}</b>${fares?' · '+fares+' fares · about '+inr(Math.round(ta/fares))+' a trip':''}`])}
+  const trips=ex.filter(isTrip);if(trips.length&&!RP.cat||RP.cat==='travel'&&trips.length){const fareList=trips.filter(e=>!/not itemised|since last tap/i.test(e.note||''));const fares=fareList.length;const ta=sum(trips);
+    ins.push([mkI('directions_subway','#E0F2FE','#0284C7','#0E263D','#7DD3FC'),`Metro card <b>${inr(Math.round(ta))}</b>${fares?' · '+fares+' fares · about '+inr(Math.round(sum(fareList)/fares))+' a trip':''}`])}
   const freq=Object.entries(pl).filter(([k,v])=>v.n>=3&&!/metro/i.test(k)).sort((x,y)=>y[1].n-x[1].n)[0];
   if(freq)ins.push([mkI('repeat','#E0E7FF','#4F46E5','#1B1F3F','#A5B4FC'),`Paid <b>${esc(freq[0])} ${freq[1].n} times</b> — ${inr(Math.round(freq[1].a))}`]);
-  if(!RP.cat){const ok=e=>!isFixed(e)&&!isTrip(e),hist=S.expenses.filter(e=>ok(e)&&e.ts>=now-90*864e5).map(e=>e.amt).sort((x,y)=>x-y),med=hist.length>=8?hist[Math.floor(hist.length/2)]:0;
+  if(!RP.cat){const ok=e=>!isFixed(e)&&!isTrip(e),hist=S.expenses.filter(e=>ok(e)&&e.ts>=now-90*864e5).map(e=>e.amt).sort((x,y)=>x-y),mid=Math.floor(hist.length/2),med=hist.length>=8?(hist.length%2?hist[mid]:(hist[mid-1]+hist[mid])/2):0;
     const bg=ex.filter(ok).reduce((x,e)=>!x||e.amt>x.amt?e:x,null);
     if(bg&&med&&bg.amt>=Math.max(500,med*5))ins.push([mkI('warning','#FFDAD6','#BA1A1A','#3F1413','#FFB4AB'),`Unusually large: <b>${esc(nameOf(bg).n)} ${inr(Math.round(bg.amt))}</b> — about ${Math.round(bg.amt/med)}× a typical expense`])}
   if(RP.cat&&all.length)ins.push([mkI('pie_chart','#F3E8FF','#7C3AED','#281B3F','#C4B5FD'),`${esc(c0.name)} is <b>${Math.round(tot/sum(all)*100)}%</b> of everything you spent`]);
@@ -1049,14 +1050,14 @@ function vReports(){
   const bOver=`<div class="card"><div class="cmp"><span>Compare with</span><span class="cmps"><button data-cmp="prev" class="${RP.cmp==='prev'?'on':''}">Previous</button><button data-cmp="year" class="${RP.cmp==='year'?'on':''}">Last year</button></span></div>
     ${fxs>0&&fxs<tot?`<div class="small muted" style="margin-top:6px">Everyday <b style="color:var(--ink)">${inr(Math.round(tot-fxs))}</b> · Fixed <b style="color:var(--ink)">${inr(Math.round(fxs))}</b></div>`:''}
     <div class="kpi"><div><small>${fxs>0?'EVERYDAY / DAY':'PER DAY'}</small><b>${inr(Math.round(perDay))}</b></div>
-      ${proj!==null&&!RP.cat?`<div><small>${{month:'MONTH',week:'WEEK',year:'YEAR',custom:'RANGE'}[RP.p]}-END</small><b>~${inr(Math.round(proj/10)*10)}</b></div>`:`<div><small>${RP.cat?'AVERAGE':'BEFORE'}</small><b>${RP.cat?inr(Math.round(tot/Math.max(ex.length,1))):inr(Math.round(ptot))}</b></div>`}
+      ${proj!==null&&!RP.cat?`<div><small>${{month:'MONTH',week:'WEEK',year:'YEAR',custom:'RANGE'}[RP.p]}-END</small><b>~${inr(Math.max(Math.round(tot),Math.round(proj/10)*10))}</b></div>`:`<div><small>${RP.cat?'AVERAGE':'BEFORE'}</small><b>${RP.cat?inr(Math.round(tot/Math.max(ex.length,1))):inr(Math.round(ptot))}</b></div>`}
       <div><small>${RP.cat?'TIMES':'EXPENSES'}</small><b>${ex.length}</b></div></div></div>
   ${ins.length?`<div class="card"><h4>What stood out</h4>${ins.map(([i,t])=>`<div class="ins">${i}<span>${t}</span></div>`).join('')}</div>`:''}
-  ${!RP.cat&&RP.p==='month'?budgetsHtml(bc):''}`;
+  ${!RP.cat&&RP.p==='month'?budgetsHtml(bc,isCur?'this month':periodName(RP.p,a,b)):''}`;
   const bTrend=`${paceHtml(ex,prev,pb,isCur,now,a,b)}
   <div class="card"><h4>${RP.p==='year'?'Month by month':'Last 6 '+(RP.p==='week'?'weeks':RP.p==='custom'?'periods of this length':'months')}</h4><div class="trend">${tr.map(t=>`<div class="${t.cur?'cur':''}"><span class="v">${t.v?(t.v>=1000?(t.v/1000).toFixed(1)+'k':Math.round(t.v)):''}</span><div class="b" style="height:${Math.max(t.v/tmx*92,3).toFixed(0)}px"></div>${esc(t.l)}</div>`).join('')}</div></div>
   ${RP.p!=='week'?`<div class="card"><h4>By weekday</h4><div class="wk">${order.map(i=>`<div class="${i===wtop&&wavg[i]?'hi':''}"><div class="b" style="height:${Math.max(wavg[i]/wmx*58,3).toFixed(0)}px"></div>${DN[i].slice(0,3)}</div>`).join('')}</div>
-    <div class="small muted" style="margin-top:8px">${DN[wtop]}s cost you the most — about ${inr(Math.round(wavg[wtop]))} a day</div></div>`:''}`;
+    ${wavg[wtop]>0?`<div class="small muted" style="margin-top:8px">${DN[wtop]}s cost you the most — about ${inr(Math.round(wavg[wtop]))} a day</div>`:''}</div>`:''}`;
   const bSpend=`${!RP.cat?`<div class="card"><h4>Categories <span class="small muted" style="font-weight:400">· tap one for its report</span></h4>${donutHtml(cs)}${cs.map(([c,v],i)=>{const ic=ICONS[c]||ICONS.other;return`<button class="crow" data-rc="${c}"><div class="l"><span class="clbl"><span style="color:${dk?ic[4]:ic[2]};display:inline-flex">${catGlyph(c,18)}</span>${esc(cat(c).name)}</span><span class="cv">${inr(Math.round(v))}${chgHtml(pct(v,pc[c]||0))}</span></div><div class="cbar"><i style="width:${(v/cmx*100).toFixed(1)}%;background:${catColor(c,i)}"></i></div></button>`}).join('')}</div>`:''}
   <div class="card"><h4>${RP.cat?'Where':'Top places & people'}</h4>${ps.map(([p,o])=>`<div class="srow"><div class="s"><b style="font-weight:600;font-size:14.5px">${esc(p)}</b><div class="small muted">${o.n} time${o.n>1?'s':''}</div></div><b>${inr(Math.round(o.a))}</b></div>`).join('')}</div>
   <div class="card"><h4>How you paid</h4><div class="split">${pw.map(([k,v],i)=>`<i style="width:${(v/tot*100).toFixed(1)}%;background:${PC[i%PC.length]}"></i>`).join('')}</div>
@@ -1256,10 +1257,31 @@ function fixSheet(a){
       const act=parseAmt(v)*(v.trim().startsWith('-')?-1:1);const d=Math.round((act-b)*100)/100;if(!d){closeSheet();toast('Already matches ✓');return}
       S.moves.push({id:uid(),ts:Date.now(),kind:'fix',to:a.id,amt:d});save();closeSheet();render();toast('Balance set to '+inr(act))}});
 }
+function insertManualSnap(c,ts,delta){
+  c.snaps=Array.isArray(c.snaps)?c.snaps.slice().sort((a,b)=>a.ts-b.ts):[];
+  let idx=c.snaps.length;
+  for(let i=0;i<c.snaps.length;i++)if(c.snaps[i].ts>ts){idx=i;break}
+  const prevBal=idx>0?c.snaps[idx-1].bal:(c.snaps.length?c.snaps[0].bal:c.balance);
+  const bal=Math.round((prevBal+delta)*100)/100;
+  c.snaps.splice(idx,0,{ts,bal,seq:-1});
+  for(let i=idx+1;i<c.snaps.length;i++)c.snaps[i]={...c.snaps[i],bal:Math.round((c.snaps[i].bal+delta)*100)/100};
+  if(c.snaps.length>600)c.snaps.splice(0,c.snaps.length-600);
+  c.balance=Math.round((c.balance+delta)*100)/100;
+  c.readAt=Math.max(c.readAt||0,ts);
+}
+function removeManualSnap(c,ts,delta){
+  c.balance=Math.round((c.balance-delta)*100)/100;
+  if(!Array.isArray(c.snaps))return;
+  c.snaps=c.snaps.slice().sort((a,b)=>a.ts-b.ts);
+  const idx=c.snaps.findIndex(sn=>sn.ts===ts&&sn.seq===-1);
+  if(idx<0)return;
+  c.snaps.splice(idx,1);
+  for(let i=idx;i<c.snaps.length;i++)c.snaps[i]={...c.snaps[i],bal:Math.round((c.snaps[i].bal-delta)*100)/100};
+}
 function applyCardTopup(cid,amt,ts){
   const st=loadCards(),c=st.list[cid];if(!c)return null;
   c.topups=c.topups||[];c.topups.push({amt,ts});
-  if(c.manual&&c.balance!=null){const nb=Math.round((c.balance+amt)*100)/100;c.snaps=c.snaps||[];addSnap(c.snaps,ts,nb,-1);c.balance=nb;c.readAt=Math.max(c.readAt||0,ts)}
+  if(c.manual&&c.balance!=null)insertManualSnap(c,ts,amt);
   saveCards(st);return c;
 }
 function reverseCardTopup(m){
@@ -1272,21 +1294,17 @@ function reverseCardTopup(m){
   let idx=m.topupTs?c.topups.findIndex(t=>t.ts===m.topupTs):-1;
   if(idx<0){let bd=1e18;c.topups.forEach((t,i)=>{if(Math.abs(t.amt-m.amt)<0.01){const d=Math.abs(t.ts-m.ts);if(d<bd&&d<60000){bd=d;idx=i}}})}
   const removed=idx>=0?c.topups.splice(idx,1)[0]:null;
-  if(c.manual&&c.balance!=null&&removed){const nb=Math.round((c.balance-removed.amt)*100)/100;c.balance=nb;if(Array.isArray(c.snaps))c.snaps=c.snaps.filter(sn=>!(sn.ts===removed.ts&&sn.seq===-1));saveCards(st);return{cid,removed,manual:true}}
+  if(c.manual&&c.balance!=null&&removed){removeManualSnap(c,removed.ts,removed.amt);saveCards(st);return{cid,removed,manual:true}}
   saveCards(st);return{cid,removed,manual:false};
 }
 function applyCardSpend(cid,amt,ts){
   const st=loadCards(),c=st.list[cid];if(!c||!c.manual||c.balance==null||!(amt>0))return 0;
-  const nb=Math.round((c.balance-amt)*100)/100;
-  c.snaps=c.snaps||[];addSnap(c.snaps,ts,nb,-1);
-  c.balance=nb;c.readAt=Math.max(c.readAt||0,ts);
+  insertManualSnap(c,ts,-amt);
   saveCards(st);return amt;
 }
 function reverseCardSpend(cid,amt,ts){
   const st=loadCards(),c=st.list[cid];if(!c||!c.manual||c.balance==null||!(amt>0))return false;
-  const nb=Math.round((c.balance+amt)*100)/100;
-  c.balance=nb;
-  if(Array.isArray(c.snaps)&&ts){const i=c.snaps.findIndex(sn=>sn.ts===ts&&sn.seq===-1);if(i>=0)c.snaps.splice(i,1)}
+  removeManualSnap(c,ts,-amt);
   saveCards(st);return true;
 }
 function moveSheet(kind,toId){
